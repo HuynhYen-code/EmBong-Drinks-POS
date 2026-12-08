@@ -1,0 +1,87 @@
+<template>
+  <div class="min-h-screen flex items-center justify-center bg-surface p-4">
+    <div class="bg-white rounded-3xl shadow-xl max-w-sm w-full p-7 sm:p-8 text-center border border-gray-100">
+      <img src="/logo.jpg" alt="Em Bông" class="h-16 w-auto mx-auto rounded-2xl mb-4 object-contain" />
+      <h2 class="text-2xl font-extrabold text-textmain mb-1">Cổng Nhân Viên</h2>
+      <p class="text-gray-500 text-xs font-semibold mb-6">
+        Chấm công đầu/cuối ca · Đăng ký lịch rảnh · Xem thời khóa biểu & phiếu lương
+      </p>
+
+      <form @submit.prevent="handleLogin" class="space-y-4 text-left">
+        <div>
+          <label class="block text-xs font-bold text-gray-500 mb-1">Số điện thoại</label>
+          <input
+            v-model="phone"
+            type="tel"
+            placeholder="0901234567"
+            class="w-full border border-gray-200 rounded-xl px-4 py-3 font-bold text-base focus:outline-none focus:border-brand-500 bg-gray-50 focus:bg-white"
+            required
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-500 mb-1">Mã PIN</label>
+          <input
+            v-model="pin"
+            type="password"
+            inputmode="numeric"
+            placeholder="••••"
+            class="w-full border border-gray-200 rounded-xl px-4 py-3 font-bold text-lg text-center tracking-widest focus:outline-none focus:border-brand-500 bg-gray-50 focus:bg-white"
+            required
+          />
+        </div>
+
+        <div v-if="errorMsg" class="text-red-500 text-xs font-bold text-center">{{ errorMsg }}</div>
+
+        <button
+          type="submit"
+          :disabled="isLoading"
+          class="w-full bg-brand-500 hover:bg-brand-600 text-white font-extrabold rounded-xl py-3.5 transition disabled:opacity-60 shadow-sm"
+        >
+          {{ isLoading ? 'Đang đăng nhập...' : 'Đăng Nhập Nhân Viên' }}
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-gray-100 flex items-center justify-between text-xs font-bold">
+        <router-link to="/pos" class="text-brand-600 hover:underline">← Màn hình POS</router-link>
+        <router-link to="/login" class="text-gray-500 hover:text-gray-800">Chủ quán ĐN →</router-link>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { API_BASE } from '../../utils/helpers'
+import { setStaffSession } from '../../utils/auth'
+
+const router = useRouter()
+const phone = ref('')
+const pin = ref('')
+const errorMsg = ref('')
+const isLoading = ref(false)
+
+const handleLogin = async () => {
+  if (isLoading.value) return
+  isLoading.value = true
+  errorMsg.value = ''
+  try {
+    const res = await fetch(`${API_BASE}/auth/staff-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: phone.value, pin: pin.value })
+    })
+    const data = await res.json()
+    if (res.ok && data.token) {
+      setStaffSession(data.token, data.employee)
+      router.push('/staff')
+    } else {
+      errorMsg.value = data.error || 'Sai số điện thoại hoặc mã PIN!'
+    }
+  } catch (e) {
+    errorMsg.value = 'Không thể kết nối máy chủ!'
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>

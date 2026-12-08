@@ -480,6 +480,7 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { API_BASE, POS_CACHE_KEY, removeAccents, formatPrice, showToast, DEFAULT_MENU_CATEGORIES } from '../../utils/helpers'
+import { adminFetch } from '../../utils/auth'
 
 const groupedRaw = ref([])
 const flatMenu = ref([])
@@ -659,7 +660,7 @@ const handleFileUpload = async (e) => {
   formData.append('image', file)
 
   try {
-    const res = await fetch(`${API_BASE}/upload`, {
+    const res = await adminFetch('/upload', {
       method: 'POST',
       body: formData
     })
@@ -727,9 +728,9 @@ const duplicateItem = () => {
 const fetchData = async () => {
   try {
     const [resMenu, resMats, resPreps] = await Promise.all([
-      fetch(`${API_BASE}/menu-items`),
-      fetch(`${API_BASE}/materials`),
-      fetch(`${API_BASE}/preps`)
+      adminFetch('/menu-items'),
+      adminFetch('/materials'),
+      adminFetch('/preps')
     ])
     if (resMenu.ok) {
       const data = await resMenu.json()
@@ -754,10 +755,10 @@ const saveMenu = async () => {
 
   isSaving.value = true
   try {
-    const url = isEditing.value ? `${API_BASE}/menu-items/${currentEditId.value}` : `${API_BASE}/menu-items`
+    const url = isEditing.value ? `/menu-items/${currentEditId.value}` : '/menu-items'
     const method = isEditing.value ? 'PUT' : 'POST'
 
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value)
@@ -784,7 +785,7 @@ const deleteSingleSize = async (sz) => {
   if (!confirm(`Xóa size "${sz.size}" của món "${sz.name}"? (Lịch sử hóa đơn cũ vẫn được bảo toàn)`)) return
   deletingKey.value = `size-${sz.id}`
   try {
-    const res = await fetch(`${API_BASE}/menu-items/size/${sz.id}`, { method: 'DELETE' })
+    const res = await adminFetch(`/menu-items/size/${sz.id}`, { method: 'DELETE' })
     if (res.ok) {
       localStorage.removeItem(POS_CACHE_KEY)
       showToast(`Đã xóa size ${sz.size} của ${sz.name}`)
@@ -805,7 +806,7 @@ const deleteWholeDrink = async (drink) => {
   if (!confirm(`Xóa toàn bộ món "${drink.name}" (gồm tất cả các size) khỏi thực đơn bán hàng?`)) return
   deletingKey.value = `item-${drink.id}`
   try {
-    const res = await fetch(`${API_BASE}/menu-items/item/${drink.id}`, { method: 'DELETE' })
+    const res = await adminFetch(`/menu-items/item/${drink.id}`, { method: 'DELETE' })
     if (res.ok) {
       localStorage.removeItem(POS_CACHE_KEY)
       showToast(`Đã xóa món "${drink.name}" khỏi thực đơn`)

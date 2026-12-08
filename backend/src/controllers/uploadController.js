@@ -3,7 +3,6 @@ const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const multer = require('multer');
 
 // Cấu hình Cloudinary
-// (Sẽ dùng biến môi trường khi deploy lên Render)
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
@@ -13,19 +12,31 @@ cloudinary.config({
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: {
-    folder: 'embong-pos', // Tên thư mục trên Cloudinary
+    folder: 'embong-pos',
+    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+  },
+});
+
+const shiftStorage = new CloudinaryStorage({
+  cloudinary: cloudinary,
+  params: {
+    folder: 'embong-pos/shifts',
     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
   },
 });
 
 const upload = multer({ storage: storage });
+const uploadShift = multer({
+  storage: shiftStorage,
+  limits: { fileSize: 8 * 1024 * 1024 }
+});
 
 exports.uploadMiddleware = upload.single('image');
+exports.uploadShiftMiddleware = uploadShift.single('image');
 
 exports.uploadImage = (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Không tìm thấy file ảnh' });
   }
-  // req.file.path chứa URL ảnh trả về từ Cloudinary
   res.json({ image_url: req.file.path });
 };

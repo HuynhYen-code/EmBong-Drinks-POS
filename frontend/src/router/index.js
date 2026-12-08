@@ -6,28 +6,44 @@ import Materials from '../views/admin/Materials.vue'
 import Preps from '../views/admin/Preps.vue'
 import MenuItems from '../views/admin/MenuItems.vue'
 import Toppings from '../views/admin/Toppings.vue'
-import Stocktake from '../views/admin/Stocktake.vue'
 import Expenses from '../views/admin/Expenses.vue'
-
+import Employees from '../views/admin/Employees.vue'
+import Attendance from '../views/admin/Attendance.vue'
+import Schedule from '../views/admin/Schedule.vue'
+import Payroll from '../views/admin/Payroll.vue'
+import Branches from '../views/admin/Branches.vue'
 import Login from '../views/Login.vue'
+import StaffLogin from '../views/staff/StaffLogin.vue'
+import StaffPortal from '../views/staff/StaffPortal.vue'
+import { adminToken, staffToken } from '../utils/auth'
 
 const routes = [
   { path: '/', redirect: '/pos' },
   { path: '/pos', component: POS },
   { path: '/login', component: Login },
-  { 
-    path: '/admin', 
+  { path: '/staff/login', component: StaffLogin },
+  {
+    path: '/staff',
+    component: StaffPortal,
+    meta: { requiresStaffAuth: true }
+  },
+  {
+    path: '/admin',
     component: AdminLayout,
     meta: { requiresAuth: true },
     children: [
       { path: '', redirect: '/admin/dashboard' },
       { path: 'dashboard', component: Dashboard },
-      { path: 'materials', component: Materials },
-      { path: 'preps', component: Preps },
+      { path: 'expenses', component: Expenses },
+      { path: 'attendance', component: Attendance },
+      { path: 'schedule', component: Schedule },
+      { path: 'payroll', component: Payroll },
+      { path: 'employees', component: Employees },
+      { path: 'branches', component: Branches },
       { path: 'menu', component: MenuItems },
       { path: 'toppings', component: Toppings },
-      { path: 'stocktake', component: Stocktake },
-      { path: 'expenses', component: Expenses },
+      { path: 'preps', component: Preps },
+      { path: 'materials', component: Materials },
     ]
   }
 ]
@@ -39,11 +55,16 @@ const router = createRouter({
 
 router.beforeEach((to, from, next) => {
   if (to.path.startsWith('/admin')) {
-    const isAuthenticated = localStorage.getItem('adminAuth') === 'true'
-    if (isAuthenticated) {
+    if (adminToken.value) {
       next()
     } else {
       next('/login')
+    }
+  } else if (to.path === '/staff') {
+    if (staffToken.value) {
+      next()
+    } else {
+      next('/staff/login')
     }
   } else {
     next()

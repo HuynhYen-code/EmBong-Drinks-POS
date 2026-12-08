@@ -4,6 +4,12 @@ const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
 
+const authRoutes = require('./routes/authRoutes');
+const branchRoutes = require('./routes/branchRoutes');
+const employeeRoutes = require('./routes/employeeRoutes');
+const scheduleRoutes = require('./routes/scheduleRoutes');
+const attendanceRoutes = require('./routes/attendanceRoutes');
+const payrollRoutes = require('./routes/payrollRoutes');
 const materialRoutes = require('./routes/materialRoutes');
 const prepRoutes = require('./routes/prepRoutes');
 const menuItemRoutes = require('./routes/menuItemRoutes');
@@ -50,6 +56,12 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+app.use('/api/auth', authRoutes);
+app.use('/api/branches', branchRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/schedule', scheduleRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/payroll', payrollRoutes);
 app.use('/api/materials', materialRoutes);
 app.use('/api/preps', prepRoutes);
 app.use('/api/menu-items', menuItemRoutes);

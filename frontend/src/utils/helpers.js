@@ -28,18 +28,87 @@ export function formatShortPrice(val) {
 }
 
 export function getTodayVN() {
-  const d = new Date()
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  const d = new Date(Date.now() + 7 * 3600 * 1000)
+  return d.toISOString().slice(0, 10)
 }
 
 export function getCurrentMonthVN() {
-  const d = new Date()
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  return `${year}-${month}`
+  const d = new Date(Date.now() + 7 * 3600 * 1000)
+  return d.toISOString().slice(0, 7)
+}
+
+export function addDaysStr(dateStr, days) {
+  const d = new Date(`${dateStr}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+export function getWeekStartVN(dateStr) {
+  const target = dateStr || getTodayVN()
+  const d = new Date(`${target}T00:00:00Z`)
+  const day = d.getUTCDay()
+  const diff = day === 0 ? -6 : 1 - day
+  d.setUTCDate(d.getUTCDate() + diff)
+  return d.toISOString().slice(0, 10)
+}
+
+export function getWeekDatesStr(weekStart) {
+  const start = getWeekStartVN(weekStart)
+  const arr = []
+  for (let i = 0; i < 7; i++) arr.push(addDaysStr(start, i))
+  return arr
+}
+
+export function formatDateVN(dateStr) {
+  if (!dateStr) return ''
+  const s = String(dateStr).slice(0, 10)
+  const [y, m, d] = s.split('-')
+  if (!y || !m || !d) return s
+  return `${d}/${m}/${y}`
+}
+
+export function formatMinutesHM(totalMins) {
+  const m = Math.max(0, Math.round(Number(totalMins) || 0))
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  if (h === 0) return `${r}p`
+  if (r === 0) return `${h}g`
+  return `${h}g ${r}p`
+}
+
+export function buildVietQrUrl({ bank_bin, account_no, account_name, amount, memo }) {
+  if (!bank_bin || !account_no) return ''
+  const bin = encodeURIComponent(String(bank_bin).trim())
+  const acc = encodeURIComponent(String(account_no).trim())
+  const amt = Math.max(0, Math.round(Number(amount) || 0))
+  const info = encodeURIComponent(String(memo || '').trim())
+  const name = encodeURIComponent(String(account_name || '').trim())
+  return `https://img.vietqr.io/image/${bin}-${acc}-compact2.png?amount=${amt}&addInfo=${info}&accountName=${name}`
+}
+
+export async function copyTextToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text)
+      showToast('Đã copy nội dung báo cáo! Dán ngay vào Zalo.')
+      return true
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.left = '-9999px'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+    showToast('Đã copy nội dung báo cáo! Dán ngay vào Zalo.')
+    return true
+  } catch (e) {
+    showToast('Không thể tự động copy, vui lòng bôi đen sao chép', 'warning')
+    return false
+  }
 }
 
 // Hệ thống Toast thông báo mượt mà thay cho alert() chặn màn hình giờ cao điểm
@@ -241,4 +310,3 @@ export const DEFAULT_MENU_CATEGORIES = [
   'Trái Cây Tô',
   'Khác'
 ]
-

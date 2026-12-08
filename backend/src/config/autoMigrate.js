@@ -1,10 +1,10 @@
 const db = require('./db');
 
-const CURRENT_SCHEMA_VERSION = '2026_11_13_v1';
+const CURRENT_SCHEMA_VERSION = '2026_12_09_v2_branches_hr';
 
 async function autoMigrate() {
     try {
-        // Kiểm tra nhanh phiên bản migration để tránh chạy 15+ truy vấn INFORMATION_SCHEMA mỗi lần cold start
+        // Kiểm tra nhanh phiên bản migration để tránh chạy truy vấn INFORMATION_SCHEMA mỗi lần cold start
         try {
             const [verRows] = await db.query(
                 "SELECT setting_value FROM shop_settings WHERE setting_key = 'schema_migration_version' LIMIT 1"
@@ -19,22 +19,61 @@ async function autoMigrate() {
 
         console.log('[Migration] Checking database schema updates...');
 
-        // Đọc toàn bộ metadata bảng, cột, chỉ mục chỉ trong 1 lượt Promise.all
+        const targetTables = [
+            'daily_cash',
+            'expenses',
+            'shop_settings',
+            'branches',
+            'employees',
+            'shift_templates',
+            'employee_availability',
+            'shift_schedules',
+            'shift_attendances',
+            'payroll_adjustments',
+            'payroll_payments'
+        ];
+
+        const colCheckTables = [
+            'orders',
+            'order_details',
+            'menu_items',
+            'menu_item_sizes',
+            'toppings',
+            'daily_cash',
+            'expenses',
+            'branches',
+            'employees',
+            'shift_templates',
+            'shift_attendances'
+        ];
+
+        const idxCheckTables = [
+            'orders',
+            'order_details',
+            'expenses',
+            'menu_item_sizes',
+            'daily_cash'
+        ];
+
         const [[tableRows], [colRows], [idxRows]] = await Promise.all([
             db.query(
                 `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
                  WHERE TABLE_SCHEMA = DATABASE()
-                   AND TABLE_NAME IN ('daily_cash', 'expenses', 'shop_settings')`
+                   AND TABLE_NAME IN (${targetTables.map(() => '?').join(',')})`,
+                targetTables
             ),
             db.query(
                 `SELECT TABLE_NAME, COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
                  WHERE TABLE_SCHEMA = DATABASE()
-                   AND TABLE_NAME IN ('orders', 'order_details', 'menu_items', 'menu_item_sizes', 'toppings', 'daily_cash')`
+                   AND TABLE_NAME IN (${colCheckTables.map(() => '?').join(',')})`,
+                colCheckTables
             ),
             db.query(
-                `SELECT TABLE_NAME, INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+                `SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME
+                 FROM INFORMATION_SCHEMA.STATISTICS
                  WHERE TABLE_SCHEMA = DATABASE()
-                   AND TABLE_NAME IN ('orders', 'order_details', 'expenses', 'menu_item_sizes')`
+                   AND TABLE_NAME IN (${idxCheckTables.map(() => '?').join(',')})`,
+                idxCheckTables
             )
         ]);
 
@@ -51,10 +90,10 @@ async function autoMigrate() {
             return false;
         };
 
-        const ensureIdx = async (table, idx, colsDef) => {
+        const ensureIdx = async (table, idx, colsDef, unique = false) => {
             if (!hasIdx(table, idx)) {
-                console.log(`[Migration] Adding index ${idx} on ${table}...`);
-                await db.query(`ALTER TABLE ${table} ADD INDEX ${idx} (${colsDef})`);
+                console.log(`[Migration] Adding ${unique ? 'unique ' : ''}index ${idx} on ${table}...`);
+                await db.query(`ALTER TABLE ${table} ADD ${unique ? 'UNIQUE INDEX' : 'INDEX'} ${idx} (${colsDef})`);
             }
         };
 
@@ -63,8 +102,12 @@ async function autoMigrate() {
         await ensureCol('orders', 'subtotal_amount', 'DECIMAL(12, 2) DEFAULT NULL');
         await ensureCol('orders', 'discount_amount', 'DECIMAL(12, 2) NOT NULL DEFAULT 0');
         await ensureCol('orders', 'order_note', 'VARCHAR(255) DEFAULT NULL');
+        await ensureCol('orders', 'branch_id', 'INT NOT NULL DEFAULT 1');
+        await ensureCol('orders', 'employee_id', 'INT DEFAULT NULL');
+        await ensureCol('orders', 'attendance_id', 'INT DEFAULT NULL');
         await ensureIdx('orders', 'idx_orders_created_at', 'created_at');
         await ensureIdx('orders', 'idx_orders_created_payment', 'created_at, payment_method, total_amount');
+        await ensureIdx('orders', 'idx_orders_branch_created', 'branch_id, created_at');
 
         await ensureCol('order_details', 'note', 'VARCHAR(255) DEFAULT NULL');
         await ensureIdx('order_details', 'idx_order_details_order_id', 'order_id');
@@ -80,13 +123,15 @@ async function autoMigrate() {
             await db.query(`
                 CREATE TABLE IF NOT EXISTS daily_cash (
                     id INT AUTO_INCREMENT PRIMARY KEY,
-                    date DATE NOT NULL UNIQUE,
+                    branch_id INT NOT NULL DEFAULT 1,
+                    date DATE NOT NULL,
                     initial_cash DECIMAL(12, 2) NOT NULL DEFAULT 0,
                     is_manual_initial TINYINT(1) NOT NULL DEFAULT 0,
                     actual_ending_cash DECIMAL(12, 2) DEFAULT NULL,
                     notes TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE INDEX uniq_daily_cash_branch_date (branch_id, date)
                 )
             `);
         } else {
@@ -94,21 +139,53 @@ async function autoMigrate() {
             if (addedManualFlag) {
                 await db.query('UPDATE daily_cash SET is_manual_initial = 1 WHERE initial_cash > 0');
             }
+            await ensureCol('daily_cash', 'branch_id', 'INT NOT NULL DEFAULT 1');
+
+            // Gỡ bỏ UNIQUE cũ chỉ trên cột date (nếu có) để cho phép mỗi chi nhánh có 1 bản ghi/ngày
+            const dailyCashUniqueGroups = new Map();
+            for (const r of idxRows) {
+                if (r.TABLE_NAME === 'daily_cash' && Number(r.NON_UNIQUE) === 0 && r.INDEX_NAME !== 'PRIMARY') {
+                    if (!dailyCashUniqueGroups.has(r.INDEX_NAME)) {
+                        dailyCashUniqueGroups.set(r.INDEX_NAME, []);
+                    }
+                    dailyCashUniqueGroups.get(r.INDEX_NAME).push(r.COLUMN_NAME);
+                }
+            }
+            for (const [idxName, cols] of dailyCashUniqueGroups.entries()) {
+                if (cols.length === 1 && cols[0] === 'date') {
+                    console.log(`[Migration] Dropping old single-column unique index ${idxName} on daily_cash...`);
+                    await db.query(`ALTER TABLE daily_cash DROP INDEX \`${idxName}\``);
+                }
+            }
+            if (!hasIdx('daily_cash', 'uniq_daily_cash_branch_date')) {
+                console.log('[Migration] Adding uniq_daily_cash_branch_date on daily_cash...');
+                await db.query('ALTER TABLE daily_cash ADD UNIQUE INDEX uniq_daily_cash_branch_date (branch_id, date)');
+            }
         }
 
         if (!existingTables.has('expenses')) {
             await db.query(`
                 CREATE TABLE IF NOT EXISTS expenses (
                     id INT AUTO_INCREMENT PRIMARY KEY,
+                    branch_id INT NOT NULL DEFAULT 1,
+                    employee_id INT DEFAULT NULL,
+                    attendance_id INT DEFAULT NULL,
                     date DATE NOT NULL,
                     category VARCHAR(100) NOT NULL,
                     amount DECIMAL(12, 2) NOT NULL,
                     description VARCHAR(255),
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_expenses_date (date),
+                    INDEX idx_expenses_branch_date (branch_id, date)
                 )
             `);
+        } else {
+            await ensureCol('expenses', 'branch_id', 'INT NOT NULL DEFAULT 1');
+            await ensureCol('expenses', 'employee_id', 'INT DEFAULT NULL');
+            await ensureCol('expenses', 'attendance_id', 'INT DEFAULT NULL');
+            await ensureIdx('expenses', 'idx_expenses_date', 'date');
+            await ensureIdx('expenses', 'idx_expenses_branch_date', 'branch_id, date');
         }
-        await ensureIdx('expenses', 'idx_expenses_date', 'date');
 
         if (!existingTables.has('shop_settings')) {
             await db.query(`
@@ -120,7 +197,266 @@ async function autoMigrate() {
             `);
         }
 
-        // 4. Chuẩn hóa phân loại thực đơn
+        // 4. Bảng branches (Chi nhánh) & dữ liệu khởi tạo CN1, CN2
+        if (!existingTables.has('branches')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS branches (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    code VARCHAR(20) NOT NULL UNIQUE,
+                    name VARCHAR(100) NOT NULL,
+                    address VARCHAR(255) DEFAULT '',
+                    latitude DECIMAL(10, 7) DEFAULT NULL,
+                    longitude DECIMAL(10, 7) DEFAULT NULL,
+                    geofence_radius_m INT NOT NULL DEFAULT 150,
+                    strict_geofence TINYINT(1) NOT NULL DEFAULT 0,
+                    bank_bin VARCHAR(20) DEFAULT '',
+                    bank_short_name VARCHAR(50) DEFAULT '',
+                    account_no VARCHAR(50) DEFAULT '',
+                    account_name VARCHAR(100) DEFAULT '',
+                    is_active TINYINT(1) NOT NULL DEFAULT 1,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                )
+            `);
+        }
+        await db.query(`
+            INSERT IGNORE INTO branches (id, code, name, address, is_active) VALUES
+            (1, 'CN1', 'CN1 - Phạm Hùng', 'Đường Phạm Hùng', 1),
+            (2, 'CN2', 'CN2 - Nguyễn Tri Phương', 'Đường Nguyễn Tri Phương', 1)
+        `);
+
+        // 5. Bảng employees (Nhân viên)
+        if (!existingTables.has('employees')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS employees (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    full_name VARCHAR(120) NOT NULL,
+                    phone VARCHAR(20) NOT NULL UNIQUE,
+                    pin_hash VARCHAR(255) NOT NULL,
+                    bank_bin VARCHAR(20) DEFAULT '',
+                    bank_short_name VARCHAR(50) DEFAULT '',
+                    bank_account_no VARCHAR(50) DEFAULT '',
+                    bank_account_name VARCHAR(100) DEFAULT '',
+                    role ENUM('staff', 'manager') NOT NULL DEFAULT 'staff',
+                    employment_status ENUM('probation', 'official', 'on_leave', 'resigned') NOT NULL DEFAULT 'probation',
+                    primary_branch_id INT NOT NULL DEFAULT 1,
+                    hourly_rate DECIMAL(12, 2) NOT NULL DEFAULT 17000,
+                    probation_target_shifts INT NOT NULL DEFAULT 7,
+                    start_date DATE DEFAULT NULL,
+                    promoted_at DATETIME DEFAULT NULL,
+                    notes VARCHAR(255) DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                )
+            `);
+        }
+
+        // 6. Bảng shift_templates (Khung ca mặc định)
+        if (!existingTables.has('shift_templates')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS shift_templates (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    code VARCHAR(20) NOT NULL,
+                    name VARCHAR(80) NOT NULL,
+                    start_time VARCHAR(10) NOT NULL,
+                    end_time VARCHAR(10) NOT NULL,
+                    default_required_staff INT NOT NULL DEFAULT 1,
+                    sort_order INT NOT NULL DEFAULT 1,
+                    is_active TINYINT(1) NOT NULL DEFAULT 1,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                )
+            `);
+        }
+        const [existingTemplates] = await db.query('SELECT COUNT(*) as cnt FROM shift_templates');
+        if ((existingTemplates[0]?.cnt || 0) === 0) {
+            await db.query(`
+                INSERT INTO shift_templates (id, code, name, start_time, end_time, default_required_staff, sort_order, is_active) VALUES
+                (1, 'S', 'Ca Sáng', '09:00', '14:30', 1, 1, 1),
+                (2, 'C', 'Ca Chiều', '14:30', '20:00', 1, 2, 1)
+            `);
+        }
+
+        // 7. Bảng employee_availability (Đăng ký lịch rảnh tuần)
+        if (!existingTables.has('employee_availability')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS employee_availability (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    employee_id INT NOT NULL,
+                    week_start DATE NOT NULL,
+                    work_date DATE NOT NULL,
+                    shift_template_id INT NOT NULL,
+                    allow_other_branch TINYINT(1) NOT NULL DEFAULT 1,
+                    note VARCHAR(255) DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE INDEX uniq_avail_emp_date_shift (employee_id, work_date, shift_template_id),
+                    INDEX idx_avail_week (week_start)
+                )
+            `);
+        }
+
+        // 8. Bảng shift_schedules (Lịch phân ca tuần)
+        if (!existingTables.has('shift_schedules')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS shift_schedules (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    week_start DATE NOT NULL,
+                    work_date DATE NOT NULL,
+                    branch_id INT NOT NULL,
+                    shift_template_id INT NOT NULL,
+                    employee_id INT NOT NULL,
+                    is_locked TINYINT(1) NOT NULL DEFAULT 0,
+                    is_published TINYINT(1) NOT NULL DEFAULT 0,
+                    note VARCHAR(255) DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE INDEX uniq_sched_emp_date_shift_branch (work_date, shift_template_id, branch_id, employee_id),
+                    INDEX idx_sched_week_branch (week_start, branch_id),
+                    INDEX idx_sched_emp_date (employee_id, work_date)
+                )
+            `);
+        }
+
+        // 9. Bảng shift_attendances (Chấm công & Báo cáo đầu/cuối ca)
+        if (!existingTables.has('shift_attendances')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS shift_attendances (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    branch_id INT NOT NULL,
+                    employee_id INT NOT NULL,
+                    shift_template_id INT DEFAULT NULL,
+                    schedule_id INT DEFAULT NULL,
+                    work_date DATE NOT NULL,
+                    is_co_worker TINYINT(1) NOT NULL DEFAULT 0,
+                    scheduled_start DATETIME DEFAULT NULL,
+                    scheduled_end DATETIME DEFAULT NULL,
+                    checkin_at DATETIME NOT NULL,
+                    checkout_at DATETIME DEFAULT NULL,
+                    actual_minutes INT NOT NULL DEFAULT 0,
+                    payable_minutes INT NOT NULL DEFAULT 0,
+                    late_minutes INT NOT NULL DEFAULT 0,
+                    early_leave_minutes INT NOT NULL DEFAULT 0,
+                    overtime_minutes INT NOT NULL DEFAULT 0,
+                    hourly_rate_snapshot DECIMAL(12, 2) NOT NULL DEFAULT 17000,
+                    employment_status_snapshot VARCHAR(20) NOT NULL DEFAULT 'probation',
+                    role_snapshot VARCHAR(20) NOT NULL DEFAULT 'staff',
+                    calculated_pay DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    open_cash DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    open_cup_small INT NOT NULL DEFAULT 0,
+                    open_cup_large INT NOT NULL DEFAULT 0,
+                    open_checklist_json TEXT,
+                    open_photo_url VARCHAR(500) DEFAULT '',
+                    open_photo_source VARCHAR(30) DEFAULT 'live_camera',
+                    open_lat DECIMAL(10, 7) DEFAULT NULL,
+                    open_lng DECIMAL(10, 7) DEFAULT NULL,
+                    open_distance_m INT DEFAULT NULL,
+                    open_note TEXT,
+                    handover_cash_diff DECIMAL(12, 2) DEFAULT NULL,
+                    handover_cup_small_diff INT DEFAULT NULL,
+                    handover_cup_large_diff INT DEFAULT NULL,
+                    close_cash DECIMAL(12, 2) DEFAULT NULL,
+                    close_cup_small INT DEFAULT NULL,
+                    close_cup_large INT DEFAULT NULL,
+                    restocked_cup_small INT NOT NULL DEFAULT 0,
+                    restocked_cup_large INT NOT NULL DEFAULT 0,
+                    close_checklist_json TEXT,
+                    close_photo_url VARCHAR(500) DEFAULT '',
+                    close_photo_source VARCHAR(30) DEFAULT 'live_camera',
+                    close_lat DECIMAL(10, 7) DEFAULT NULL,
+                    close_lng DECIMAL(10, 7) DEFAULT NULL,
+                    close_distance_m INT DEFAULT NULL,
+                    close_note TEXT,
+                    pos_order_count INT NOT NULL DEFAULT 0,
+                    pos_cash_sales DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    pos_transfer_sales DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    shift_expenses_total DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    expected_close_cash DECIMAL(12, 2) DEFAULT NULL,
+                    cash_diff DECIMAL(12, 2) DEFAULT NULL,
+                    pos_cup_small INT NOT NULL DEFAULT 0,
+                    pos_cup_large INT NOT NULL DEFAULT 0,
+                    cup_small_diff INT DEFAULT NULL,
+                    cup_large_diff INT DEFAULT NULL,
+                    flags_json TEXT,
+                    status ENUM('open', 'completed', 'flagged', 'approved', 'rejected') NOT NULL DEFAULT 'open',
+                    admin_note TEXT,
+                    reviewed_at DATETIME DEFAULT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    INDEX idx_att_work_branch (work_date, branch_id),
+                    INDEX idx_att_emp_date (employee_id, work_date),
+                    INDEX idx_att_status (status)
+                )
+            `);
+        }
+
+        // 10. Bảng payroll_adjustments (Thưởng / Phụ cấp / Phạt / Ứng lương)
+        if (!existingTables.has('payroll_adjustments')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS payroll_adjustments (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    employee_id INT NOT NULL,
+                    branch_id INT DEFAULT NULL,
+                    adjustment_date DATE NOT NULL,
+                    type ENUM('bonus', 'allowance', 'deduction', 'advance') NOT NULL,
+                    amount DECIMAL(12, 2) NOT NULL,
+                    reason VARCHAR(255) DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_adj_emp_date (employee_id, adjustment_date)
+                )
+            `);
+        }
+
+        // 11. Bảng payroll_payments (Lịch sử thanh toán lương theo kỳ)
+        if (!existingTables.has('payroll_payments')) {
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS payroll_payments (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    employee_id INT NOT NULL,
+                    period_start DATE NOT NULL,
+                    period_end DATE NOT NULL,
+                    shift_pay DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    bonus_total DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    deduction_total DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    net_pay DECIMAL(12, 2) NOT NULL DEFAULT 0,
+                    paid_at DATETIME DEFAULT NULL,
+                    note VARCHAR(255) DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE INDEX uniq_pay_emp_period (employee_id, period_start, period_end)
+                )
+            `);
+        }
+
+        // 12. Cấu hình mặc định cho HR, Chấm công & Checklist nguyên liệu
+        const defaultChecklist = JSON.stringify([
+            'Bao bì / Ly / Ống hút / Túi',
+            'Cốt rau má',
+            'Topping các loại',
+            'Cốt trà',
+            'Sữa tươi',
+            'Sữa đặc',
+            'Đường / Siro',
+            'Đá bi',
+            'Vệ sinh quầy & Bàn ghế'
+        ]);
+        const defaultSettingsPairs = [
+            ['rate_probation', '17000'],
+            ['rate_official', '18000'],
+            ['rate_manager', '22000'],
+            ['probation_target_shifts', '7'],
+            ['shift_grace_minutes', '15'],
+            ['shift_early_window_minutes', '60'],
+            ['cup_small_keywords', '700'],
+            ['cup_large_keywords', '1000'],
+            ['checklist_items', defaultChecklist],
+            ['telegram_bot_token', ''],
+            ['telegram_chat_id', '']
+        ];
+        await db.query(
+            'INSERT IGNORE INTO shop_settings (setting_key, setting_value) VALUES ?',
+            [defaultSettingsPairs]
+        );
+
+        // 13. Chuẩn hóa phân loại thực đơn
         await db.query(`
             UPDATE menu_items 
             SET category = 'Cà Phê - Cacao'
@@ -185,7 +521,7 @@ async function autoMigrate() {
             [CURRENT_SCHEMA_VERSION]
         );
 
-        console.log('[Migration] Database schema and categories are up to date.');
+        console.log('[Migration] Database schema, branches, and HR tables are up to date.');
     } catch (err) {
         console.error('[Migration Warning]', err.message);
     }

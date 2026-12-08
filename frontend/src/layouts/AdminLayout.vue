@@ -13,29 +13,34 @@
           <img src="/logo.jpg" alt="Em Bông" class="h-12 w-auto object-contain rounded-xl" />
           <div>
             <div class="font-extrabold text-brand-600 text-base leading-tight">Em Bông</div>
-            <div class="text-[11px] font-bold text-gray-400">Quản lý vận hành</div>
+            <div class="text-[11px] font-bold text-gray-400">Chủ Quán · Đa Chi Nhánh</div>
           </div>
         </div>
         <button @click="isSidebarOpen = false" class="lg:hidden w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center font-bold">✕</button>
       </div>
 
-      <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
-        <router-link
-          v-for="nav in navItems"
-          :key="nav.to"
-          @click="isSidebarOpen = false"
-          :to="nav.to"
-          class="flex items-center gap-3 px-4 py-3.5 rounded-2xl text-gray-600 hover:bg-brand-50 hover:text-brand-600 font-bold text-sm transition-all"
-          active-class="bg-brand-50 text-brand-600 border border-brand-200/80 shadow-2xs"
-        >
-          <span class="text-lg w-6 text-center">{{ nav.icon }}</span>
-          <span>{{ nav.label }}</span>
-        </router-link>
+      <nav class="flex-1 p-4 space-y-5 overflow-y-auto">
+        <div v-for="group in navGroups" :key="group.title" class="space-y-1">
+          <div class="px-3 pb-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
+            {{ group.title }}
+          </div>
+          <router-link
+            v-for="nav in group.items"
+            :key="nav.to"
+            @click="isSidebarOpen = false"
+            :to="nav.to"
+            class="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-gray-600 hover:bg-brand-50 hover:text-brand-600 font-bold text-sm transition-all"
+            active-class="bg-brand-50 text-brand-600 border border-brand-200/80 shadow-2xs"
+          >
+            <span class="text-base w-6 text-center">{{ nav.icon }}</span>
+            <span class="truncate">{{ nav.label }}</span>
+          </router-link>
+        </div>
 
-        <div class="pt-4 mt-4 border-t border-gray-100">
+        <div class="pt-4 border-t border-gray-100 space-y-2">
           <router-link
             to="/pos"
-            class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-brand-500 text-white hover:bg-brand-600 font-bold text-sm shadow-sm transition-all"
+            class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-brand-500 text-white hover:bg-brand-600 font-bold text-sm shadow-sm transition-all"
           >
             <span>🍹</span>
             <span>Màn Hình Bán Hàng (POS)</span>
@@ -46,7 +51,7 @@
 
     <!-- Main Content -->
     <div class="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-      <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-8 shadow-2xs shrink-0 gap-2">
+      <header class="min-h-16 py-2 bg-white border-b border-gray-200 flex flex-wrap items-center justify-between px-4 lg:px-8 shadow-2xs shrink-0 gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <button @click="isSidebarOpen = true" class="p-2 lg:hidden text-gray-600 hover:bg-gray-100 rounded-xl shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
@@ -54,7 +59,35 @@
           <h1 class="text-base sm:text-xl font-extrabold text-textmain truncate">{{ currentPageTitle }}</h1>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- Bộ chọn Chi Nhánh toàn cục cho các trang vận hành -->
+          <div v-if="showBranchSwitcher" class="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200/80">
+            <button
+              type="button"
+              @click="setAdminBranch('all')"
+              :class="[
+                'px-2.5 py-1 rounded-lg text-xs font-extrabold transition',
+                selectedAdminBranchId === 'all' ? 'bg-white text-brand-700 shadow-2xs' : 'text-gray-500 hover:text-gray-800'
+              ]"
+            >
+              Tất cả
+            </button>
+            <button
+              v-for="b in branches"
+              :key="b.id"
+              type="button"
+              @click="setAdminBranch(b.id)"
+              :class="[
+                'px-2.5 py-1 rounded-lg text-xs font-extrabold transition',
+                String(selectedAdminBranchId) === String(b.id)
+                  ? 'bg-brand-500 text-white shadow-2xs'
+                  : 'text-gray-600 hover:text-gray-900'
+              ]"
+            >
+              {{ b.code }}
+            </button>
+          </div>
+
           <router-link to="/pos" class="lg:hidden bg-brand-50 text-brand-600 border border-brand-200 font-bold px-3 py-1.5 text-xs rounded-xl hover:bg-brand-100 transition">
             🍹 POS
           </router-link>
@@ -72,30 +105,56 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { clearAdminSession } from '../utils/auth'
+import { branches, selectedAdminBranchId, loadBranches, setAdminBranch } from '../utils/branchStore'
 
 const router = useRouter()
 const route = useRoute()
 const isSidebarOpen = ref(false)
 
-const navItems = [
-  { to: '/admin/dashboard', icon: '📊', label: 'Tổng Quan & Thống Kê' },
-  { to: '/admin/menu', icon: '🧋', label: '1. Thực Đơn & Công Thức' },
-  { to: '/admin/toppings', icon: '🍮', label: '2. Quản Lý Topping' },
-  { to: '/admin/preps', icon: '🧪', label: '3. Bán Thành Phẩm (Prep)' },
-  { to: '/admin/materials', icon: '📦', label: '4. Nguyên Liệu Thô' },
-  { to: '/admin/stocktake', icon: '📋', label: '5. Kiểm Kê Tồn Kho' },
-  { to: '/admin/expenses', icon: '💰', label: '6. Sổ Thu Chi & Két Tiền' }
+const navGroups = [
+  {
+    title: 'Vận Hành & Nhân Sự',
+    items: [
+      { to: '/admin/dashboard', icon: '📊', label: 'Tổng Quan & Doanh Thu' },
+      { to: '/admin/expenses', icon: '💰', label: 'Sổ Thu Chi & Két Tiền' },
+      { to: '/admin/attendance', icon: '⏰', label: 'Chấm Công & Báo Cáo Ca' },
+      { to: '/admin/schedule', icon: '📅', label: 'Xếp Ca & Lịch Tuần' },
+      { to: '/admin/payroll', icon: '💵', label: 'Tính Lương & Phiếu Lương' },
+      { to: '/admin/employees', icon: '👥', label: 'Quản Lý Nhân Viên' },
+      { to: '/admin/branches', icon: '🏪', label: 'Chi Nhánh & Cài Đặt' }
+    ]
+  },
+  {
+    title: 'Thực Đơn & Cost (Dùng Chung)',
+    items: [
+      { to: '/admin/menu', icon: '🧋', label: 'Thực Đơn & Công Thức' },
+      { to: '/admin/toppings', icon: '🍮', label: 'Quản Lý Topping' },
+      { to: '/admin/preps', icon: '🧪', label: 'Bán Thành Phẩm (Prep)' },
+      { to: '/admin/materials', icon: '📦', label: 'Nguyên Liệu Thô' }
+    ]
+  }
 ]
 
+const allNavItems = navGroups.flatMap(g => g.items)
+
 const currentPageTitle = computed(() => {
-  const found = navItems.find(n => route.path.startsWith(n.to))
+  const found = allNavItems.find(n => route.path.startsWith(n.to))
   return found ? found.label : 'Trang Quản Trị'
 })
 
+const showBranchSwitcher = computed(() =>
+  ['/admin/dashboard', '/admin/expenses', '/admin/attendance', '/admin/payroll'].some(p => route.path.startsWith(p))
+)
+
+onMounted(() => {
+  loadBranches()
+})
+
 const logout = () => {
-  localStorage.removeItem('adminAuth')
+  clearAdminSession()
   router.push('/login')
 }
 </script>

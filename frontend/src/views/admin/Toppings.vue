@@ -163,6 +163,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { API_BASE, POS_CACHE_KEY, removeAccents, formatPrice, showToast } from '../../utils/helpers'
+import { adminFetch } from '../../utils/auth'
 
 const toppings = ref([])
 const materials = ref([])
@@ -254,9 +255,9 @@ const openEdit = (item) => {
 const fetchData = async () => {
   try {
     const [resToppings, resMats, resPreps] = await Promise.all([
-      fetch(`${API_BASE}/toppings`),
-      fetch(`${API_BASE}/materials`),
-      fetch(`${API_BASE}/preps`)
+      adminFetch('/toppings'),
+      adminFetch('/materials'),
+      adminFetch('/preps')
     ])
     if (resToppings.ok) toppings.value = await resToppings.json()
     if (resMats.ok) materials.value = await resMats.json()
@@ -281,9 +282,9 @@ const saveTopping = async () => {
 
   isSaving.value = true
   try {
-    const url = isEditing.value ? `${API_BASE}/toppings/${currentEditId.value}` : `${API_BASE}/toppings`
+    const url = isEditing.value ? `/toppings/${currentEditId.value}` : '/toppings'
     const method = isEditing.value ? 'PUT' : 'POST'
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value)
@@ -310,7 +311,7 @@ const deleteTopping = async (item) => {
   if (!confirm(`Xóa Topping "${item.name}"? (Nếu từng có trong bill cũ, hệ thống sẽ ẩn khỏi POS nhưng vẫn giữ nguyên lịch sử bill)`)) return
   deletingId.value = item.id
   try {
-    const res = await fetch(`${API_BASE}/toppings/${item.id}`, { method: 'DELETE' })
+    const res = await adminFetch(`/toppings/${item.id}`, { method: 'DELETE' })
     if (res.ok) {
       const data = await res.json()
       localStorage.removeItem(POS_CACHE_KEY)

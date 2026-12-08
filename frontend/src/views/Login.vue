@@ -6,27 +6,40 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
         </svg>
       </div>
-      <h2 class="text-2xl font-bold text-textmain mb-2">Trang Quản Trị</h2>
-      <p class="text-gray-500 text-sm mb-6">Vui lòng nhập mật khẩu để truy cập</p>
-      
+      <h2 class="text-2xl font-bold text-textmain mb-2">Quản Trị Chủ Quán</h2>
+      <p class="text-gray-500 text-sm mb-6">Chỉ Chủ quán mới có quyền truy cập trang quản trị</p>
+
       <form @submit.prevent="handleLogin" class="space-y-4">
         <div>
-          <input 
-            type="password" 
-            v-model="password" 
-            class="w-full text-center border border-gray-200 rounded-xl px-4 py-3 font-bold text-lg focus:outline-none focus:border-brand-500 transition-colors bg-gray-50 focus:bg-white" 
-            placeholder="••••••••" 
-            autofocus 
+          <input
+            type="password"
+            v-model="password"
+            class="w-full text-center border border-gray-200 rounded-xl px-4 py-3 font-bold text-lg focus:outline-none focus:border-brand-500 transition-colors bg-gray-50 focus:bg-white"
+            placeholder="Nhập mật khẩu chủ quán..."
+            autofocus
           />
         </div>
         <div v-if="errorMsg" class="text-red-500 text-sm font-bold">{{ errorMsg }}</div>
-        
-        <button type="submit" class="w-full bg-brand-500 text-white font-bold rounded-xl py-3 hover:opacity-90 transition-opacity">
-          Đăng Nhập
+
+        <button
+          type="submit"
+          :disabled="isLoading"
+          class="w-full bg-brand-500 text-white font-bold rounded-xl py-3 hover:opacity-90 transition-opacity disabled:opacity-60"
+        >
+          {{ isLoading ? 'Đang xác thực...' : 'Đăng Nhập Chủ Quán' }}
         </button>
       </form>
-      <div class="mt-6">
-        <router-link to="/pos" class="text-brand-500 text-sm font-bold hover:underline">Quay về Màn hình Bán Hàng</router-link>
+
+      <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col gap-2.5">
+        <router-link
+          to="/staff/login"
+          class="w-full py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm hover:bg-emerald-100 transition"
+        >
+          🧑‍🍳 Cổng Nhân Viên (Chấm công & Lịch) →
+        </router-link>
+        <router-link to="/pos" class="text-brand-500 text-sm font-bold hover:underline">
+          Quay về Màn hình Bán Hàng (POS)
+        </router-link>
       </div>
     </div>
   </div>
@@ -35,21 +48,36 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { API_BASE } from '../utils/helpers'
+import { setAdminSession } from '../utils/auth'
 
 const router = useRouter()
 const password = ref('')
 const errorMsg = ref('')
+const isLoading = ref(false)
 
-const handleLogin = () => {
-  // Lấy mật khẩu từ biến môi trường, hoặc dùng mặc định là embong123
-  const correctPassword = import.meta.env.VITE_ADMIN_PASSWORD || 'embong123'
-  
-  if (password.value === correctPassword) {
-    localStorage.setItem('adminAuth', 'true')
-    router.push('/admin/dashboard')
-  } else {
-    errorMsg.value = 'Mật khẩu không đúng!'
-    password.value = ''
+const handleLogin = async () => {
+  if (!password.value || isLoading.value) return
+  isLoading.value = true
+  errorMsg.value = ''
+  try {
+    const res = await fetch(`${API_BASE}/auth/admin-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: password.value })
+    })
+    const data = await res.json()
+    if (res.ok && data.token) {
+      setAdminSession(data.token)
+      router.push('/admin/dashboard')
+    } else {
+      errorMsg.value = data.error || 'Mật khẩu không đúng!'
+      password.value = ''
+    }
+  } catch (e) {
+    errorMsg.value = 'Không thể kết nối máy chủ!'
+  } finally {
+    isLoading.value = false
   }
 }
 </script>

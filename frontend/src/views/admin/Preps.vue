@@ -182,6 +182,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { API_BASE, removeAccents, formatPrice, showToast } from '../../utils/helpers'
+import { adminFetch } from '../../utils/auth'
 
 const preps = ref([])
 const materials = ref([])
@@ -292,8 +293,8 @@ const scaleBatch = (ratio) => {
 const fetchData = async () => {
   try {
     const [resPreps, resMats] = await Promise.all([
-      fetch(`${API_BASE}/preps`),
-      fetch(`${API_BASE}/materials`)
+      adminFetch('/preps'),
+      adminFetch('/materials')
     ])
     if (resPreps.ok) preps.value = await resPreps.json()
     if (resMats.ok) materials.value = await resMats.json()
@@ -316,9 +317,9 @@ const savePrep = async () => {
 
   isSaving.value = true
   try {
-    const url = `${API_BASE}/preps${editingId.value ? '/' + editingId.value : ''}`
+    const url = `/preps${editingId.value ? '/' + editingId.value : ''}`
     const method = editingId.value ? 'PUT' : 'POST'
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value)
@@ -343,7 +344,7 @@ const deletePrep = async (prep) => {
   if (!confirm(`Bạn có chắc chắn muốn xóa Bán thành phẩm "${prep.name}"?`)) return
   deletingId.value = prep.id
   try {
-    const res = await fetch(`${API_BASE}/preps/${prep.id}`, { method: 'DELETE' })
+    const res = await adminFetch(`/preps/${prep.id}`, { method: 'DELETE' })
     if (res.ok) {
       showToast(`Đã xóa "${prep.name}"`)
       await fetchData()

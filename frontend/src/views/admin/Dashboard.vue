@@ -3,7 +3,12 @@
     <!-- Header & Pickers -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-textmain">Tổng Quan Thống Kê & Phân Tích</h2>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-textmain">
+          Tổng Quan Thống Kê & Phân Tích
+          <span v-if="activeBranchLabel" class="ml-1.5 inline-block px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-700 text-xs font-black align-middle">
+            {{ activeBranchLabel }}
+          </span>
+        </h2>
         <p class="text-gray-500 font-medium text-xs sm:text-sm mt-1">
           Theo dõi doanh thu, số ly, két tiền theo ngày và xuất báo cáo Excel tổng hợp theo tháng
         </p>
@@ -103,6 +108,39 @@
           <div class="pt-3 border-t border-gray-100 text-xs flex justify-between text-gray-500 font-semibold">
             <span>Đầu ngày: {{ formatPrice(dailyCashSummary.initial_cash) }}</span>
             <router-link to="/admin/expenses" class="text-brand-600 font-bold hover:underline">Sổ két →</router-link>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner So Sánh Chi Nhánh (Khi đang xem Tất cả) -->
+    <div v-if="selectedAdminBranchId === 'all' && branchBreakdown && branchBreakdown.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div
+        v-for="br in branchBreakdown"
+        :key="br.branch_id"
+        @click="setAdminBranch(br.branch_id)"
+        class="bg-white p-5 rounded-3xl shadow-2xs border border-gray-100 hover:border-brand-300 transition cursor-pointer flex flex-col justify-between gap-3"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span :class="['px-2.5 py-1 rounded-xl text-xs font-black text-white', br.branch_id === 1 ? 'bg-brand-500' : 'bg-indigo-600']">
+              {{ br.code }}
+            </span>
+            <h3 class="font-extrabold text-sm sm:text-base text-textmain">{{ br.name }}</h3>
+          </div>
+          <span class="text-[11px] font-bold text-brand-600 hover:underline">Xem chi tiết →</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-100 text-xs">
+          <div>
+            <div class="text-gray-400 font-bold">Ngày {{ displayDate }}</div>
+            <div class="font-black text-base text-brand-600">{{ formatPrice(br.day.revenue) }}</div>
+            <div class="text-gray-500 font-semibold">{{ br.day.cups }} ly · {{ br.day.total_orders }} đơn</div>
+          </div>
+          <div class="text-right">
+            <div class="text-gray-400 font-bold">Tháng {{ displayMonthLabel }}</div>
+            <div class="font-black text-base text-emerald-600">{{ formatPrice(br.month.revenue) }}</div>
+            <div class="text-gray-500 font-semibold">{{ br.month.cups }} ly · Lãi gộp {{ formatPrice(br.month.profit) }}</div>
           </div>
         </div>
       </div>
@@ -373,6 +411,15 @@
               <div class="font-extrabold text-gray-700 flex items-center gap-1.5 text-sm">
                 <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                 <span>#{{ order.id }}</span>
+                <span
+                  v-if="selectedAdminBranchId === 'all' && order.branch_code"
+                  :class="[
+                    'px-1.5 py-0.5 rounded text-[10px] font-black',
+                    order.branch_id === 1 ? 'bg-brand-100 text-brand-700' : 'bg-indigo-100 text-indigo-700'
+                  ]"
+                >
+                  {{ order.branch_code }}
+                </span>
               </div>
 
               <div class="flex items-center gap-2">
@@ -448,8 +495,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { API_BASE, getTodayVN, getCurrentMonthVN, formatPrice, showToast } from '../../utils/helpers'
+import { ref, onMounted, computed, watch } from 'vue'
+import { getTodayVN, getCurrentMonthVN, formatPrice, showToast } from '../../utils/helpers'
+import { adminFetch } from '../../utils/auth'
+import { branches, selectedAdminBranchId, setAdminBranch } from '../../utils/branchStore'
 
 const selectedDate = ref(getTodayVN())
 const selectedMonth = ref(getCurrentMonthVN())
@@ -507,12 +556,19 @@ const chartData = computed(() => {
 })
 
 const topItems = ref([])
+const branchBreakdown = ref(null)
 const todayStats = ref({ revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, cups: 0 })
 const monthStats = ref({ revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, expenses: 0, cups: 0, total_orders: 0 })
 const dateItemsBreakdown = ref([])
 const monthItemsBreakdown = ref([])
 const historyData = ref([])
 const dailyCashSummary = ref({ initial_cash: 0, expected_ending_cash: 0 })
+
+const activeBranchLabel = computed(() => {
+  if (selectedAdminBranchId.value === 'all') return 'Tất cả chi nhánh'
+  const b = branches.value.find(x => String(x.id) === String(selectedAdminBranchId.value))
+  return b ? b.name : ''
+})
 
 const selectedDayOrdersCount = computed(() => historyData.value.length)
 
@@ -534,16 +590,18 @@ const selectDateFromChart = (dateStr) => {
 }
 
 const fetchData = async () => {
+  const bParam = selectedAdminBranchId.value || 'all'
   try {
     // Chạy song song cả 3 API (Stats + Cash Drawer + History) để tải trang tức thì!
     const [resStats, resCash, resHistory] = await Promise.all([
-      fetch(`${API_BASE}/orders/stats?date=${selectedDate.value}&month=${selectedMonth.value}`),
-      fetch(`${API_BASE}/cash-drawer?date=${selectedDate.value}`).catch(() => null),
-      fetch(`${API_BASE}/orders/history?date=${selectedDate.value}`).catch(() => null)
+      adminFetch(`/orders/stats?date=${selectedDate.value}&month=${selectedMonth.value}&branch_id=${bParam}`),
+      adminFetch(`/cash-drawer?date=${selectedDate.value}&branch_id=${bParam}`).catch(() => null),
+      adminFetch(`/orders/history?date=${selectedDate.value}&branch_id=${bParam}`).catch(() => null)
     ])
 
     if (resStats && resStats.ok) {
       const data = await resStats.json()
+      branchBreakdown.value = data.branch_breakdown || null
       topItems.value = (data.top_items || []).map(i => ({ name: i.name, qty: parseInt(i.total_sold, 10) }))
       monthStats.value = data.this_month || { revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, expenses: 0, cups: 0, total_orders: 0 }
       dateItemsBreakdown.value = data.date_items_breakdown || []
@@ -577,7 +635,8 @@ const exportMonthlyReport = async () => {
   if (isExporting.value) return
   isExporting.value = true
   try {
-    const res = await fetch(`${API_BASE}/orders/export-monthly?month=${selectedMonth.value}`)
+    const bParam = selectedAdminBranchId.value || 'all'
+    const res = await adminFetch(`/orders/export-monthly?month=${selectedMonth.value}&branch_id=${bParam}`)
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
       showToast(err.error || 'Không thể xuất file Excel', 'error')
@@ -585,7 +644,8 @@ const exportMonthlyReport = async () => {
     }
     const blob = await res.blob()
     const [yyyy, mm] = selectedMonth.value.split('-')
-    const fileName = `Bao_Cao_EmBong_Thang_${mm}_${yyyy}.xlsx`
+    const branchPart = bParam === 'all' ? 'TatCaCN' : (branches.value.find(b => String(b.id) === String(bParam))?.code || `CN${bParam}`)
+    const fileName = `Bao_Cao_EmBong_${branchPart}_Thang_${mm}_${yyyy}.xlsx`
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -601,6 +661,10 @@ const exportMonthlyReport = async () => {
     isExporting.value = false
   }
 }
+
+watch(selectedAdminBranchId, () => {
+  fetchData()
+})
 
 onMounted(() => {
   fetchData()

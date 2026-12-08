@@ -155,6 +155,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { API_BASE, removeAccents, formatPrice, showToast } from '../../utils/helpers'
+import { adminFetch } from '../../utils/auth'
 
 const materials = ref([])
 const searchQuery = ref('')
@@ -201,7 +202,7 @@ const openEditModal = (mat) => {
 
 const fetchData = async () => {
   try {
-    const res = await fetch(`${API_BASE}/materials`)
+    const res = await adminFetch('/materials')
     if (res.ok) materials.value = await res.json()
   } catch (e) {
     showToast('Không thể tải danh sách nguyên liệu', 'error')
@@ -219,10 +220,10 @@ const saveMaterial = async () => {
 
   isSaving.value = true
   try {
-    const url = `${API_BASE}/materials${editingId.value ? '/' + editingId.value : ''}`
+    const url = `/materials${editingId.value ? '/' + editingId.value : ''}`
     const method = editingId.value ? 'PUT' : 'POST'
 
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form.value)
@@ -247,7 +248,7 @@ const deleteMaterial = async (mat) => {
   if (!confirm(`Bạn có chắc chắn muốn xóa nguyên liệu "${mat.name}"?`)) return
   deletingId.value = mat.id
   try {
-    const res = await fetch(`${API_BASE}/materials/${mat.id}`, { method: 'DELETE' })
+    const res = await adminFetch(`/materials/${mat.id}`, { method: 'DELETE' })
     if (res.ok) {
       showToast(`Đã xóa nguyên liệu "${mat.name}"`)
       await fetchData()

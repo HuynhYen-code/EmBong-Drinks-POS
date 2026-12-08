@@ -8,8 +8,24 @@
           Tiền kết két hôm nay tự động chuyển làm tiền đầu ngày hôm sau nếu bạn không nhập đè
         </p>
       </div>
-      <div class="flex items-center gap-2.5">
-        <label class="font-bold text-sm text-gray-600 shrink-0">Ngày xem:</label>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div v-if="branches.length > 0" class="flex items-center bg-white border border-gray-200 p-1 rounded-xl shadow-2xs">
+          <button
+            v-for="b in branches"
+            :key="b.id"
+            type="button"
+            @click="selectExpensesBranch(b.id)"
+            :class="[
+              'px-3 py-1 rounded-lg text-xs font-extrabold transition',
+              Number(activeBranchId) === Number(b.id)
+                ? 'bg-brand-500 text-white shadow-2xs'
+                : 'text-gray-600 hover:bg-gray-50'
+            ]"
+          >
+            {{ b.code }}
+          </button>
+        </div>
+        <label class="font-bold text-sm text-gray-600 shrink-0">Ngày:</label>
         <input
           type="date"
           v-model="selectedDate"
@@ -27,7 +43,12 @@
             💰
           </div>
           <div>
-            <h3 class="text-lg sm:text-xl font-extrabold text-textmain">Đối Soát Tiền Két Ngày {{ displayDate }}</h3>
+            <h3 class="text-lg sm:text-xl font-extrabold text-textmain">
+              Đối Soát Tiền Két Ngày {{ displayDate }}
+              <span v-if="activeBranchObj" class="ml-1 px-2 py-0.5 rounded-lg bg-brand-100 text-brand-700 text-xs font-black">
+                {{ activeBranchObj.code }}
+              </span>
+            </h3>
             <p class="text-xs text-gray-400 font-semibold">Đầu ngày + Doanh thu Tiền mặt − Chi tiền mặt = Kết ca lý thuyết</p>
           </div>
         </div>
@@ -154,6 +175,34 @@
           </div>
         </div>
       </div>
+
+        <div v-if="cashData.shift_reports && cashData.shift_reports.length > 0" class="mt-4 pt-4 border-t border-gray-100 space-y-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-gray-400">
+            ⏰ Báo Cáo Két Theo Ca Nhân Viên Đã Chốt Trong Ngày ({{ activeBranchObj?.code || '' }})
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div
+              v-for="sr in cashData.shift_reports"
+              :key="sr.id"
+              class="p-3 rounded-2xl bg-surface border border-gray-200/80 text-xs flex items-center justify-between gap-2"
+            >
+              <div>
+                <div class="font-extrabold text-textmain">{{ sr.employee_name }} · {{ sr.shift_name || 'Ca tự do' }}</div>
+                <div class="text-gray-500 font-semibold">
+                  {{ sr.checkin_time }} – {{ sr.checkout_time || 'Đang mở ca' }} · Đầu két: {{ formatPrice(sr.open_cash) }}
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-black text-gray-800">
+                  {{ sr.close_cash !== null ? formatPrice(sr.close_cash) : 'Chưa đóng' }}
+                </div>
+                <div v-if="sr.cash_diff !== null" :class="['font-bold text-[11px]', sr.cash_diff === 0 ? 'text-emerald-600' : 'text-red-500']">
+                  Lệch POS: {{ sr.cash_diff > 0 ? '+' : '' }}{{ formatPrice(sr.cash_diff) }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
       <!-- Doanh thu chuyển khoản & Cấu hình VietQR -->
       <div class="mt-4 p-4 rounded-2xl bg-blue-50/50 border border-blue-100 flex items-center justify-between text-xs sm:text-sm flex-wrap gap-3">
@@ -369,10 +418,33 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { API_BASE, getTodayVN, formatPrice, showToast, VIETQR_BANKS } from '../../utils/helpers'
+import { ref, computed, onMounted, watch } from 'vue'
+import { getTodayVN, formatPrice, showToast, VIETQR_BANKS } from '../../utils/helpers'
+import { adminFetch } from '../../utils/auth'
+import { branches, selectedAdminBranchId, setAdminBranch } from '../../utils/branchStore'
 
 const selectedDate = ref(getTodayVN())
+const localBranchId = ref(1)
+
+const activeBranchId = computed(() => {
+  if (selectedAdminBranchId.value && selectedAdminBranchId.value !== 'all') {
+    return parseInt(selectedAdminBranchId.value, 10) || 1
+  }
+  return localBranchId.value
+})
+
+const activeBranchObj = computed(() =>
+  branches.value.find(b => Number(b.id) === Number(activeBranchId.value)) || null
+)
+
+const selectExpensesBranch = (id) => {
+  localBranchId.value = Number(id)
+  if (selectedAdminBranchId.value !== 'all') {
+    setAdminBranch(id)
+  } else {
+    fetchData()
+  }
+}
 
 const displayDate = computed(() => {
   const [y, m, d] = selectedDate.value.split('-')
@@ -423,12 +495,13 @@ const bankForm = ref({ bank_bin: '', bank_short_name: '', account_no: '', accoun
 
 const fetchData = async () => {
   try {
-    const res = await fetch(`${API_BASE}/cash-drawer?date=${selectedDate.value}`)
+    const res = await adminFetch(`/cash-drawer?date=${selectedDate.value}&branch_id=${activeBranchId.value}`)
     if (res.ok) {
       const data = await res.json()
       cashData.value = {
         ...data,
-        expenses: Array.isArray(data.expenses) ? data.expenses : []
+        expenses: Array.isArray(data.expenses) ? data.expenses : [],
+        shift_reports: Array.isArray(data.shift_reports) ? data.shift_reports : []
       }
       actualCashInput.value = data.actual_ending_cash !== null ? data.actual_ending_cash : null
       closeNotesInput.value = data.notes || ''
@@ -440,7 +513,7 @@ const fetchData = async () => {
 
 const fetchBankConfig = async () => {
   try {
-    const res = await fetch(`${API_BASE}/settings`)
+    const res = await adminFetch('/settings/admin')
     if (res.ok) {
       const s = await res.json()
       bankForm.value = {
@@ -463,7 +536,7 @@ const saveBankConfig = async () => {
   onBankChange()
   isSavingBank.value = true
   try {
-    const res = await fetch(`${API_BASE}/settings`, {
+    const res = await adminFetch('/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bankForm.value)
@@ -488,10 +561,11 @@ const saveInitialCash = async () => {
   if (isSavingInitial.value) return
   isSavingInitial.value = true
   try {
-    const res = await fetch(`${API_BASE}/cash-drawer/initial`, {
+    const res = await adminFetch('/cash-drawer/initial', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        branch_id: activeBranchId.value,
         date: selectedDate.value,
         initial_cash: tempInitialCash.value
       })
@@ -512,10 +586,11 @@ const resetToAutoRollover = async () => {
   if (isSavingInitial.value) return
   isSavingInitial.value = true
   try {
-    const res = await fetch(`${API_BASE}/cash-drawer/initial`, {
+    const res = await adminFetch('/cash-drawer/initial', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        branch_id: activeBranchId.value,
         date: selectedDate.value,
         reset_auto: true
       })
@@ -536,10 +611,11 @@ const submitCloseShift = async () => {
   if (isClosingShift.value || actualCashInput.value === null || actualCashInput.value === '') return
   isClosingShift.value = true
   try {
-    const res = await fetch(`${API_BASE}/cash-drawer/close`, {
+    const res = await adminFetch('/cash-drawer/close', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        branch_id: activeBranchId.value,
         date: selectedDate.value,
         actual_ending_cash: actualCashInput.value,
         notes: closeNotesInput.value
@@ -577,14 +653,15 @@ const submitExpense = async () => {
   isSubmittingExpense.value = true
   try {
     const url = editingExpenseId.value
-      ? `${API_BASE}/expenses/${editingExpenseId.value}`
-      : `${API_BASE}/expenses`
+      ? `/expenses/${editingExpenseId.value}`
+      : '/expenses'
     const method = editingExpenseId.value ? 'PUT' : 'POST'
 
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        branch_id: activeBranchId.value,
         date: selectedDate.value,
         category: expenseForm.value.category,
         amount: expenseForm.value.amount,
@@ -610,7 +687,7 @@ const deleteExpense = async (id) => {
   if (!confirm('Bạn có chắc chắn muốn xóa khoản chi này không?')) return
   deletingExpenseId.value = id
   try {
-    const res = await fetch(`${API_BASE}/expenses/${id}`, { method: 'DELETE' })
+    const res = await adminFetch(`/expenses/${id}`, { method: 'DELETE' })
     if (res.ok) {
       showToast('Đã xóa khoản chi')
       if (editingExpenseId.value === id) cancelEditExpense()
@@ -622,6 +699,10 @@ const deleteExpense = async (id) => {
     deletingExpenseId.value = null
   }
 }
+
+watch(selectedAdminBranchId, () => {
+  fetchData()
+})
 
 onMounted(() => {
   fetchData()

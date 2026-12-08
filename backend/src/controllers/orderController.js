@@ -22,6 +22,12 @@ function cleanupRecentCheckouts() {
     }
 }
 
+function parseBranchFilter(raw) {
+    if (!raw || raw === 'all') return null;
+    const id = parseInt(raw, 10);
+    return Number.isFinite(id) && id > 0 ? id : null;
+}
+
 async function getCheckoutCatalog(forceRefresh = false) {
     if (!forceRefresh) {
         const cached = getCache('checkout_catalog');
@@ -53,12 +59,13 @@ async function getCheckoutCatalog(forceRefresh = false) {
 }
 
 exports.create = async (req, res) => {
-    const { cart_items, payment_method, discount_amount, order_note, client_request_id } = req.body;
+    const { cart_items, payment_method, discount_amount, order_note, client_request_id, branch_id } = req.body;
 
     if (!Array.isArray(cart_items) || cart_items.length === 0) {
         return res.status(400).json({ error: 'Giỏ hàng đang trống!' });
     }
 
+    const validBranchId = Math.max(1, parseInt(branch_id, 10) || 1);
     const reqKey = client_request_id ? String(client_request_id).trim() : '';
     if (reqKey) {
         const done = recentCheckouts.get(reqKey);
@@ -88,6 +95,24 @@ exports.create = async (req, res) => {
         );
         if (missingItem || missingTopping) {
             ({ sizeMap, toppingMap } = await getCheckoutCatalog(true));
+        }
+
+        // Gắn employee_id & attendance_id đang mở ca (nếu nhân viên đăng nhập ở POS)
+        let staffEmployeeId = null;
+        let staffAttendanceId = null;
+        if (req.auth && req.auth.role === 'staff' && req.auth.employee_id) {
+            staffEmployeeId = req.auth.employee_id;
+            try {
+                const [openRows] = await db.query(
+                    `SELECT id FROM shift_attendances
+                     WHERE employee_id = ? AND branch_id = ? AND status = 'open'
+                     ORDER BY id DESC LIMIT 1`,
+                    [staffEmployeeId, validBranchId]
+                );
+                if (openRows.length > 0) {
+                    staffAttendanceId = openRows[0].id;
+                }
+            } catch (ignore) {}
         }
 
         let subtotalAmount = 0;
@@ -156,9 +181,9 @@ exports.create = async (req, res) => {
             await connection.beginTransaction();
 
             const [orderResult] = await connection.query(
-                `INSERT INTO orders (subtotal_amount, discount_amount, total_amount, total_cogs, payment_method, order_note)
-                 VALUES (?, ?, ?, ?, ?, ?)`,
-                [subtotalAmount, cleanDiscount, finalTotalAmount, totalCogs, validPaymentMethod, cleanOrderNote]
+                `INSERT INTO orders (branch_id, employee_id, attendance_id, subtotal_amount, discount_amount, total_amount, total_cogs, payment_method, order_note)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [validBranchId, staffEmployeeId, staffAttendanceId, subtotalAmount, cleanDiscount, finalTotalAmount, totalCogs, validPaymentMethod, cleanOrderNote]
             );
             const orderId = orderResult.insertId;
 
@@ -212,6 +237,7 @@ exports.create = async (req, res) => {
 
             return {
                 id: orderId,
+                branch_id: validBranchId,
                 subtotal_amount: subtotalAmount,
                 discount_amount: cleanDiscount,
                 total_amount: finalTotalAmount,
@@ -253,6 +279,11 @@ exports.getStats = async (req, res) => {
     const selectedDate = req.query.date || getVietnamDateStr();
     const targetMonth = req.query.month || selectedDate.slice(0, 7) || getVietnamMonthStr();
     const monthRange = getMonthDateRange(targetMonth);
+    const branchId = parseBranchFilter(req.query.branch_id);
+
+    const branchSqlO = branchId ? ' AND o.branch_id = ?' : '';
+    const branchSqlRaw = branchId ? ' AND branch_id = ?' : '';
+    const branchParam = branchId ? [branchId] : [];
 
     const dayStart = `${selectedDate} 00:00:00`;
     const dayEnd = `${selectedDate} 23:59:59`;
@@ -261,19 +292,7 @@ exports.getStats = async (req, res) => {
     const trendStart = `${cutoffDate.toISOString().slice(0, 10)} 00:00:00`;
 
     try {
-        // Chạy song song toàn bộ truy vấn thống kê để tải trang cực nhanh
-        const [
-            [dayStatsRows],
-            [dayCupsRows],
-            [dailyRev],
-            [dailyCups],
-            [monthStats],
-            [monthCupsData],
-            [monthExpensesData],
-            [dateItemsRows],
-            [monthItemsRows],
-            [topItems]
-        ] = await Promise.all([
+        const queries = [
             db.query(`
                 SELECT 
                     COUNT(id) as total_orders,
@@ -284,15 +303,15 @@ exports.getStats = async (req, res) => {
                     COALESCE(SUM(total_cogs), 0) as cogs,
                     (COALESCE(SUM(total_amount), 0) - COALESCE(SUM(total_cogs), 0)) as profit
                 FROM orders
-                WHERE created_at >= ? AND created_at <= ?
-            `, [dayStart, dayEnd]),
+                WHERE created_at >= ? AND created_at <= ? ${branchSqlRaw}
+            `, [dayStart, dayEnd, ...branchParam]),
 
             db.query(`
                 SELECT COALESCE(SUM(od.quantity), 0) as cups
                 FROM order_details od
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
-            `, [dayStart, dayEnd]),
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+            `, [dayStart, dayEnd, ...branchParam]),
 
             db.query(`
                 SELECT 
@@ -304,11 +323,11 @@ exports.getStats = async (req, res) => {
                     SUM(total_cogs) as cogs,
                     (SUM(total_amount) - SUM(total_cogs)) as profit
                 FROM orders
-                WHERE created_at >= ?
+                WHERE created_at >= ? ${branchSqlRaw}
                 GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
                 ORDER BY date DESC
                 LIMIT 30
-            `, [trendStart]),
+            `, [trendStart, ...branchParam]),
 
             db.query(`
                 SELECT 
@@ -316,11 +335,11 @@ exports.getStats = async (req, res) => {
                     SUM(od.quantity) as cups
                 FROM order_details od
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ?
+                WHERE o.created_at >= ? ${branchSqlO}
                 GROUP BY DATE_FORMAT(o.created_at, '%Y-%m-%d')
                 ORDER BY date DESC
                 LIMIT 30
-            `, [trendStart]),
+            `, [trendStart, ...branchParam]),
 
             db.query(`
                 SELECT 
@@ -332,21 +351,21 @@ exports.getStats = async (req, res) => {
                     COALESCE(SUM(total_cogs), 0) as month_cogs,
                     (COALESCE(SUM(total_amount), 0) - COALESCE(SUM(total_cogs), 0)) as month_profit
                 FROM orders
-                WHERE created_at >= ? AND created_at <= ?
-            `, [monthRange.startDateTime, monthRange.endDateTime]),
+                WHERE created_at >= ? AND created_at <= ? ${branchSqlRaw}
+            `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam]),
 
             db.query(`
                 SELECT COALESCE(SUM(od.quantity), 0) as month_cups
                 FROM order_details od
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
-            `, [monthRange.startDateTime, monthRange.endDateTime]),
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+            `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam]),
 
             db.query(`
                 SELECT COALESCE(SUM(amount), 0) as total_expenses
                 FROM expenses
-                WHERE date >= ? AND date <= ?
-            `, [monthRange.startDate, monthRange.endDate]),
+                WHERE date >= ? AND date <= ? ${branchSqlRaw}
+            `, [monthRange.startDate, monthRange.endDate, ...branchParam]),
 
             db.query(`
                 SELECT 
@@ -359,10 +378,10 @@ exports.getStats = async (req, res) => {
                 FROM order_details od
                 JOIN menu_items m ON od.menu_item_id = m.id
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
                 GROUP BY m.id, m.name, od.size_name
                 ORDER BY total_sold DESC
-            `, [dayStart, dayEnd]),
+            `, [dayStart, dayEnd, ...branchParam]),
 
             db.query(`
                 SELECT 
@@ -375,20 +394,116 @@ exports.getStats = async (req, res) => {
                 FROM order_details od
                 JOIN menu_items m ON od.menu_item_id = m.id
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
                 GROUP BY m.id, m.name, od.size_name
                 ORDER BY total_sold DESC
-            `, [monthRange.startDateTime, monthRange.endDateTime]),
+            `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam]),
 
             db.query(`
                 SELECT m.name, SUM(od.quantity) as total_sold
                 FROM order_details od
                 JOIN menu_items m ON od.menu_item_id = m.id
+                JOIN orders o ON od.order_id = o.id
+                WHERE 1=1 ${branchSqlO}
                 GROUP BY m.id, m.name
                 ORDER BY total_sold DESC
                 LIMIT 5
-            `)
-        ]);
+            `, branchParam)
+        ];
+
+        // Nếu đang xem Tất cả chi nhánh -> trả về bảng so sánh CN1 vs CN2
+        if (!branchId) {
+            queries.push(
+                db.query(`
+                    SELECT b.id as branch_id, b.code, b.name,
+                           COUNT(o.id) as total_orders,
+                           COALESCE(SUM(o.total_amount), 0) as revenue,
+                           COALESCE(SUM(o.total_cogs), 0) as cogs,
+                           (COALESCE(SUM(o.total_amount), 0) - COALESCE(SUM(o.total_cogs), 0)) as profit
+                    FROM branches b
+                    LEFT JOIN orders o ON o.branch_id = b.id AND o.created_at >= ? AND o.created_at <= ?
+                    WHERE b.is_active = 1
+                    GROUP BY b.id, b.code, b.name
+                    ORDER BY b.id ASC
+                `, [dayStart, dayEnd]),
+                db.query(`
+                    SELECT b.id as branch_id, b.code, b.name,
+                           COUNT(o.id) as total_orders,
+                           COALESCE(SUM(o.total_amount), 0) as revenue,
+                           COALESCE(SUM(o.total_cogs), 0) as cogs,
+                           (COALESCE(SUM(o.total_amount), 0) - COALESCE(SUM(o.total_cogs), 0)) as profit
+                    FROM branches b
+                    LEFT JOIN orders o ON o.branch_id = b.id AND o.created_at >= ? AND o.created_at <= ?
+                    WHERE b.is_active = 1
+                    GROUP BY b.id, b.code, b.name
+                    ORDER BY b.id ASC
+                `, [monthRange.startDateTime, monthRange.endDateTime]),
+                db.query(`
+                    SELECT o.branch_id, COALESCE(SUM(od.quantity), 0) as cups
+                    FROM order_details od
+                    JOIN orders o ON od.order_id = o.id
+                    WHERE o.created_at >= ? AND o.created_at <= ?
+                    GROUP BY o.branch_id
+                `, [dayStart, dayEnd]),
+                db.query(`
+                    SELECT o.branch_id, COALESCE(SUM(od.quantity), 0) as cups
+                    FROM order_details od
+                    JOIN orders o ON od.order_id = o.id
+                    WHERE o.created_at >= ? AND o.created_at <= ?
+                    GROUP BY o.branch_id
+                `, [monthRange.startDateTime, monthRange.endDateTime])
+            );
+        }
+
+        const results = await Promise.all(queries);
+        const [
+            [dayStatsRows],
+            [dayCupsRows],
+            [dailyRev],
+            [dailyCups],
+            [monthStats],
+            [monthCupsData],
+            [monthExpensesData],
+            [dateItemsRows],
+            [monthItemsRows],
+            [topItems]
+        ] = results;
+
+        let branchBreakdown = null;
+        if (!branchId) {
+            const [dayBranchRows] = results[10];
+            const [monthBranchRows] = results[11];
+            const [dayBranchCups] = results[12];
+            const [monthBranchCups] = results[13];
+
+            const dayCupMap = new Map(dayBranchCups.map(r => [Number(r.branch_id), parseInt(r.cups, 10) || 0]));
+            const monthCupMap = new Map(monthBranchCups.map(r => [Number(r.branch_id), parseInt(r.cups, 10) || 0]));
+            const monthById = new Map(monthBranchRows.map(r => [Number(r.branch_id), r]));
+
+            branchBreakdown = dayBranchRows.map(dbRow => {
+                const bid = Number(dbRow.branch_id);
+                const mRow = monthById.get(bid) || {};
+                return {
+                    branch_id: bid,
+                    code: dbRow.code,
+                    name: dbRow.name,
+                    day: {
+                        total_orders: parseInt(dbRow.total_orders, 10) || 0,
+                        revenue: parseFloat(dbRow.revenue) || 0,
+                        cogs: parseFloat(dbRow.cogs) || 0,
+                        profit: parseFloat(dbRow.profit) || 0,
+                        cups: dayCupMap.get(bid) || 0
+                    },
+                    month: {
+                        total_orders: parseInt(mRow.total_orders, 10) || 0,
+                        revenue: parseFloat(mRow.revenue) || 0,
+                        cogs: parseFloat(mRow.cogs) || 0,
+                        profit: parseFloat(mRow.profit) || 0,
+                        cups: monthCupMap.get(bid) || 0
+                    }
+                };
+            });
+        }
 
         const selectedDayStats = {
             total_orders: parseInt(dayStatsRows[0].total_orders, 10) || 0,
@@ -418,6 +533,8 @@ exports.getStats = async (req, res) => {
         }));
 
         res.json({
+            branch_id: branchId || 'all',
+            branch_breakdown: branchBreakdown,
             selected_day: selectedDayStats,
             revenue: revenue30Days,
             selected_month: monthRange.month,
@@ -460,26 +577,33 @@ exports.getDailyHistory = async (req, res) => {
     const dateStr = req.query.date;
     if (!dateStr) return res.status(400).json({ error: 'Date is required' });
 
+    const branchId = parseBranchFilter(req.query.branch_id);
+    const branchSqlO = branchId ? ' AND o.branch_id = ?' : '';
+    const branchParam = branchId ? [branchId] : [];
+
     const dayStart = `${dateStr} 00:00:00`;
     const dayEnd = `${dateStr} 23:59:59`;
 
     try {
         const [[orders], [details], [toppings]] = await Promise.all([
             db.query(`
-                SELECT id, subtotal_amount, discount_amount, total_amount, total_cogs, payment_method, order_note,
-                       DATE_FORMAT(created_at, '%H:%i:%s') as time
-                FROM orders
-                WHERE created_at >= ? AND created_at <= ?
-                ORDER BY created_at DESC
-            `, [dayStart, dayEnd]),
+                SELECT o.id, o.branch_id, b.code as branch_code, b.name as branch_name,
+                       o.subtotal_amount, o.discount_amount, o.total_amount, o.total_cogs,
+                       o.payment_method, o.order_note,
+                       DATE_FORMAT(o.created_at, '%H:%i:%s') as time
+                FROM orders o
+                LEFT JOIN branches b ON o.branch_id = b.id
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+                ORDER BY o.created_at DESC
+            `, [dayStart, dayEnd, ...branchParam]),
 
             db.query(`
                 SELECT od.id as order_detail_id, od.order_id, m.name, od.size_name, od.quantity, od.unit_price, od.note
                 FROM order_details od
                 JOIN menu_items m ON od.menu_item_id = m.id
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
-            `, [dayStart, dayEnd]),
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+            `, [dayStart, dayEnd, ...branchParam]),
 
             db.query(`
                 SELECT od.order_id, od.id as od_id, t.name, odt.quantity, odt.unit_price
@@ -487,8 +611,8 @@ exports.getDailyHistory = async (req, res) => {
                 JOIN toppings t ON odt.topping_id = t.id
                 JOIN order_details od ON odt.order_detail_id = od.id
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
-            `, [dayStart, dayEnd])
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+            `, [dayStart, dayEnd, ...branchParam])
         ]);
 
         const toppingsByDetail = {};
@@ -517,6 +641,9 @@ exports.getDailyHistory = async (req, res) => {
 
         const history = orders.map(o => ({
             id: o.id,
+            branch_id: o.branch_id,
+            branch_code: o.branch_code || `CN${o.branch_id}`,
+            branch_name: o.branch_name || '',
             time: o.time,
             subtotal_amount: o.subtotal_amount !== null ? parseFloat(o.subtotal_amount) : parseFloat(o.total_amount),
             discount_amount: parseFloat(o.discount_amount) || 0,
@@ -532,30 +659,41 @@ exports.getDailyHistory = async (req, res) => {
     }
 };
 
-// Xuất báo cáo Excel (.xlsx) chi tiết toàn diện theo tháng
+// Xuất báo cáo Excel (.xlsx) chi tiết toàn diện theo tháng (Hỗ trợ lọc từng chi nhánh hoặc Tất cả)
 exports.exportMonthlyExcel = async (req, res) => {
     const monthParam = req.query.month || getVietnamMonthStr();
     const range = getMonthDateRange(monthParam);
     const [yyyy, mm] = range.month.split('-');
     const todayStr = getVietnamDateStr();
+    const branchId = parseBranchFilter(req.query.branch_id);
+
+    const branchSqlO = branchId ? ' AND o.branch_id = ?' : '';
+    const branchSqlRaw = branchId ? ' AND branch_id = ?' : '';
+    const branchParam = branchId ? [branchId] : [];
 
     try {
         const [
+            [branchRows],
             [orders],
             [details],
             [toppings],
             [expenses],
-            [dailyCashRows],
-            [priorAnchorRows]
+            [dailyCashRows]
         ] = await Promise.all([
+            branchId
+                ? db.query('SELECT id, code, name FROM branches WHERE id = ?', [branchId])
+                : db.query('SELECT id, code, name FROM branches WHERE is_active = 1 ORDER BY id ASC'),
+
             db.query(`
-                SELECT id, subtotal_amount, discount_amount, total_amount, total_cogs, payment_method, order_note,
-                       DATE_FORMAT(created_at, '%Y-%m-%d') as date_str,
-                       DATE_FORMAT(created_at, '%H:%i:%s') as time_str
-                FROM orders
-                WHERE created_at >= ? AND created_at <= ?
-                ORDER BY created_at ASC
-            `, [range.startDateTime, range.endDateTime]),
+                SELECT o.id, o.branch_id, b.code as branch_code, o.subtotal_amount, o.discount_amount,
+                       o.total_amount, o.total_cogs, o.payment_method, o.order_note,
+                       DATE_FORMAT(o.created_at, '%Y-%m-%d') as date_str,
+                       DATE_FORMAT(o.created_at, '%H:%i:%s') as time_str
+                FROM orders o
+                LEFT JOIN branches b ON o.branch_id = b.id
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+                ORDER BY o.created_at ASC
+            `, [range.startDateTime, range.endDateTime, ...branchParam]),
 
             db.query(`
                 SELECT od.id as order_detail_id, od.order_id, od.menu_item_id, m.name, m.category,
@@ -563,9 +701,9 @@ exports.exportMonthlyExcel = async (req, res) => {
                 FROM order_details od
                 JOIN menu_items m ON od.menu_item_id = m.id
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
                 ORDER BY od.id ASC
-            `, [range.startDateTime, range.endDateTime]),
+            `, [range.startDateTime, range.endDateTime, ...branchParam]),
 
             db.query(`
                 SELECT odt.order_detail_id, od.order_id, odt.topping_id, t.name,
@@ -574,83 +712,99 @@ exports.exportMonthlyExcel = async (req, res) => {
                 JOIN toppings t ON odt.topping_id = t.id
                 JOIN order_details od ON odt.order_detail_id = od.id
                 JOIN orders o ON od.order_id = o.id
-                WHERE o.created_at >= ? AND o.created_at <= ?
-            `, [range.startDateTime, range.endDateTime]),
+                WHERE o.created_at >= ? AND o.created_at <= ? ${branchSqlO}
+            `, [range.startDateTime, range.endDateTime, ...branchParam]),
 
             db.query(`
-                SELECT id, DATE_FORMAT(date, '%Y-%m-%d') as date_str, category, amount, description,
-                       DATE_FORMAT(created_at, '%H:%i:%s') as time_str
-                FROM expenses
-                WHERE date >= ? AND date <= ?
-                ORDER BY date ASC, id ASC
-            `, [range.startDate, range.endDate]),
+                SELECT e.id, e.branch_id, b.code as branch_code, DATE_FORMAT(e.date, '%Y-%m-%d') as date_str,
+                       e.category, e.amount, e.description, DATE_FORMAT(e.created_at, '%H:%i:%s') as time_str
+                FROM expenses e
+                LEFT JOIN branches b ON e.branch_id = b.id
+                WHERE e.date >= ? AND e.date <= ? ${branchId ? 'AND e.branch_id = ?' : ''}
+                ORDER BY e.date ASC, e.id ASC
+            `, [range.startDate, range.endDate, ...branchParam]),
 
             db.query(`
-                SELECT DATE_FORMAT(date, '%Y-%m-%d') as date_str, initial_cash, is_manual_initial, actual_ending_cash, notes
+                SELECT branch_id, DATE_FORMAT(date, '%Y-%m-%d') as date_str, initial_cash, is_manual_initial, actual_ending_cash, notes
                 FROM daily_cash
-                WHERE date >= ? AND date <= ?
-            `, [range.startDate, range.endDate]),
-
-            db.query(`
-                SELECT DATE_FORMAT(date, '%Y-%m-%d') as date_str, initial_cash, is_manual_initial, actual_ending_cash
-                FROM daily_cash
-                WHERE date < ? AND (actual_ending_cash IS NOT NULL OR is_manual_initial = 1)
-                ORDER BY date DESC
-                LIMIT 1
-            `, [range.startDate])
+                WHERE date >= ? AND date <= ? ${branchSqlRaw}
+            `, [range.startDate, range.endDate, ...branchParam])
         ]);
 
-        // Tính tiền kết két chuyển sang đầu tháng (nếu có)
-        let runningCarryOver = 0;
-        let hasPriorCarryAnchor = false;
-        let priorFlowStart = null;
-        let priorBase = 0;
+        const scopeLabel = branchId && branchRows[0]
+            ? `${branchRows[0].name}`
+            : 'TẤT CẢ CHI NHÁNH';
+        const scopeFilePart = branchId && branchRows[0]
+            ? `${branchRows[0].code}_`
+            : 'TatCaCN_';
 
-        if (priorAnchorRows.length > 0) {
-            const anchor = priorAnchorRows[0];
-            hasPriorCarryAnchor = true;
-            if (anchor.actual_ending_cash !== null && anchor.actual_ending_cash !== undefined) {
-                priorBase = parseFloat(anchor.actual_ending_cash) || 0;
-                const nextDay = new Date(`${anchor.date_str}T00:00:00Z`);
-                nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-                priorFlowStart = nextDay.toISOString().slice(0, 10);
-            } else {
-                priorBase = parseFloat(anchor.initial_cash) || 0;
-                priorFlowStart = anchor.date_str;
+        // Tính carryOver ban đầu cho từng chi nhánh trong phạm vi báo cáo
+        const targetBranches = branchRows.length > 0 ? branchRows : [{ id: branchId || 1, code: 'CN1', name: 'CN1' }];
+        const branchCarryState = {};
+
+        await Promise.all(targetBranches.map(async (br) => {
+            const bid = br.id;
+            const [priorRows] = await db.query(
+                `SELECT DATE_FORMAT(date, '%Y-%m-%d') as date_str, initial_cash, is_manual_initial, actual_ending_cash
+                 FROM daily_cash
+                 WHERE branch_id = ? AND date < ? AND (actual_ending_cash IS NOT NULL OR is_manual_initial = 1)
+                 ORDER BY date DESC
+                 LIMIT 1`,
+                [bid, range.startDate]
+            );
+
+            let carry = 0;
+            let hasAnchor = false;
+            let flowStart = null;
+            let base = 0;
+
+            if (priorRows.length > 0) {
+                const anchor = priorRows[0];
+                hasAnchor = true;
+                if (anchor.actual_ending_cash !== null && anchor.actual_ending_cash !== undefined) {
+                    base = parseFloat(anchor.actual_ending_cash) || 0;
+                    const nextDay = new Date(`${anchor.date_str}T00:00:00Z`);
+                    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+                    flowStart = nextDay.toISOString().slice(0, 10);
+                } else {
+                    base = parseFloat(anchor.initial_cash) || 0;
+                    flowStart = anchor.date_str;
+                }
+            } else if (range.startDate > ROLLOVER_CUTOFF_DATE) {
+                hasAnchor = true;
+                flowStart = ROLLOVER_CUTOFF_DATE;
             }
-        } else if (range.startDate > ROLLOVER_CUTOFF_DATE) {
-            hasPriorCarryAnchor = true;
-            priorFlowStart = ROLLOVER_CUTOFF_DATE;
-        }
 
-        if (priorFlowStart && priorFlowStart < range.startDate) {
-            const [[pSales], [pExp]] = await Promise.all([
-                db.query(
-                    `SELECT COALESCE(SUM(total_amount), 0) as s
-                     FROM orders
-                     WHERE payment_method = 'cash'
-                       AND created_at >= CONCAT(?, ' 00:00:00')
-                       AND created_at < CONCAT(?, ' 00:00:00')`,
-                    [priorFlowStart, range.startDate]
-                ),
-                db.query(
-                    `SELECT COALESCE(SUM(amount), 0) as e
-                     FROM expenses
-                     WHERE date >= ? AND date < ?`,
-                    [priorFlowStart, range.startDate]
-                )
-            ]);
-            runningCarryOver = priorBase + (parseFloat(pSales[0].s) || 0) - (parseFloat(pExp[0].e) || 0);
-        } else {
-            runningCarryOver = priorBase;
-        }
+            if (flowStart && flowStart < range.startDate) {
+                const [[pSales], [pExp]] = await Promise.all([
+                    db.query(
+                        `SELECT COALESCE(SUM(total_amount), 0) as s
+                         FROM orders
+                         WHERE branch_id = ? AND payment_method = 'cash'
+                           AND created_at >= CONCAT(?, ' 00:00:00')
+                           AND created_at < CONCAT(?, ' 00:00:00')`,
+                        [bid, flowStart, range.startDate]
+                    ),
+                    db.query(
+                        `SELECT COALESCE(SUM(amount), 0) as e
+                         FROM expenses
+                         WHERE branch_id = ? AND date >= ? AND date < ?`,
+                        [bid, flowStart, range.startDate]
+                    )
+                ]);
+                carry = base + (parseFloat(pSales[0].s) || 0) - (parseFloat(pExp[0].e) || 0);
+            } else {
+                carry = base;
+            }
+
+            branchCarryState[bid] = { carry, hasAnchor };
+        }));
 
         const formatVNDate = (dStr) => {
             const [y, m, d] = dStr.split('-');
             return `${d}/${m}/${y}`;
         };
 
-        // Gom dữ liệu chi tiết theo đơn, theo ngày, theo món, theo topping
         const toppingsByDetail = {};
         const toppingAgg = {};
         for (const t of toppings) {
@@ -658,12 +812,7 @@ exports.exportMonthlyExcel = async (req, res) => {
             toppingsByDetail[t.order_detail_id].push(t);
 
             if (!toppingAgg[t.topping_id]) {
-                toppingAgg[t.topping_id] = {
-                    name: t.name,
-                    qty: 0,
-                    sales: 0,
-                    cogs: 0
-                };
+                toppingAgg[t.topping_id] = { name: t.name, qty: 0, sales: 0, cogs: 0 };
             }
             const q = parseInt(t.quantity, 10) || 0;
             toppingAgg[t.topping_id].qty += q;
@@ -699,6 +848,7 @@ exports.exportMonthlyExcel = async (req, res) => {
         }
 
         const ordersByDate = {};
+        const branchOrdersStats = {};
         let totalOrdersMonth = orders.length;
         let totalSubtotalMonth = 0;
         let totalDiscountMonth = 0;
@@ -720,11 +870,14 @@ exports.exportMonthlyExcel = async (req, res) => {
             totalDiscountMonth += disc;
             totalRevenueMonth += rev;
             totalCogsMonth += cg;
-            if (o.payment_method === 'transfer') {
-                totalTransferRevenueMonth += rev;
-            } else {
-                totalCashRevenueMonth += rev;
-            }
+            if (o.payment_method === 'transfer') totalTransferRevenueMonth += rev;
+            else totalCashRevenueMonth += rev;
+
+            const bid = o.branch_id || 1;
+            if (!branchOrdersStats[bid]) branchOrdersStats[bid] = { orders: 0, revenue: 0, cogs: 0, expenses: 0 };
+            branchOrdersStats[bid].orders++;
+            branchOrdersStats[bid].revenue += rev;
+            branchOrdersStats[bid].cogs += cg;
         }
 
         const expensesByDate = {};
@@ -736,26 +889,27 @@ exports.exportMonthlyExcel = async (req, res) => {
             const amt = parseFloat(ex.amount) || 0;
             totalExpensesMonth += amt;
             expensesByCat[ex.category] = (expensesByCat[ex.category] || 0) + amt;
+
+            const bid = ex.branch_id || 1;
+            if (!branchOrdersStats[bid]) branchOrdersStats[bid] = { orders: 0, revenue: 0, cogs: 0, expenses: 0 };
+            branchOrdersStats[bid].expenses += amt;
         }
 
-        const cashByDate = {};
+        const cashByBranchDate = {};
         for (const c of dailyCashRows) {
-            cashByDate[c.date_str] = c;
+            cashByBranchDate[`${c.branch_id}__${c.date_str}`] = c;
         }
 
         const grossProfitMonth = totalRevenueMonth - totalCogsMonth;
         const netOperatingProfitMonth = grossProfitMonth - totalExpensesMonth;
         const avgOrderValue = totalOrdersMonth > 0 ? Math.round(totalRevenueMonth / totalOrdersMonth) : 0;
         const foodCostRatio = totalRevenueMonth > 0 ? (totalCogsMonth / totalRevenueMonth) : 0;
-
         const exportTimestamp = getVietnamDateTimeDisplay();
 
-        // =========================================================================
         // SHEET 1: 1. Tổng Quan Tháng
-        // =========================================================================
         const sheet1Rows = [
-            { height: 30, cells: [{ v: `BÁO CÁO TỔNG QUAN KINH DOANH THÁNG ${mm}/${yyyy} — EM BÔNG`, s: STYLES.TITLE }] },
-            { height: 20, cells: [{ v: `Thời điểm xuất báo cáo: ${exportTimestamp} (Múi giờ Việt Nam UTC+7)`, s: STYLES.SUBTITLE }] },
+            { height: 30, cells: [{ v: `BÁO CÁO KINH DOANH THÁNG ${mm}/${yyyy} (${scopeLabel}) — EM BÔNG`, s: STYLES.TITLE }] },
+            { height: 20, cells: [{ v: `Thời điểm xuất: ${exportTimestamp} (UTC+7)`, s: STYLES.SUBTITLE }] },
             [],
             {
                 height: 24,
@@ -807,11 +961,31 @@ exports.exportMonthlyExcel = async (req, res) => {
             ]
         });
 
-        // =========================================================================
-        // SHEET 2: 2. Theo Ngày (Chi tiết từng ngày trong tháng & Đối soát két)
-        // =========================================================================
+        if (!branchId && targetBranches.length > 1) {
+            sheet1Rows.push([], {
+                height: 24,
+                cells: [
+                    { v: 'SO SÁNH THEO CHI NHÁNH', s: STYLES.HEADER_LEFT },
+                    { v: 'DOANH THU', s: STYLES.HEADER_RIGHT },
+                    { v: 'CHI TIẾT (ĐƠN · LỢI NHUẬN GỘP · CHI KÉT)', s: STYLES.HEADER_LEFT }
+                ]
+            });
+            for (const br of targetBranches) {
+                const st = branchOrdersStats[br.id] || { orders: 0, revenue: 0, cogs: 0, expenses: 0 };
+                const gp = st.revenue - st.cogs;
+                sheet1Rows.push({
+                    cells: [
+                        { v: br.name, s: STYLES.TEXT },
+                        { v: st.revenue, s: STYLES.CURRENCY },
+                        { v: `${st.orders} đơn · LN gộp ${Math.round(gp).toLocaleString('vi-VN')}đ · Chi két ${Math.round(st.expenses).toLocaleString('vi-VN')}đ`, s: STYLES.TEXT }
+                    ]
+                });
+            }
+        }
+
+        // SHEET 2: 2. Theo Ngày
         const sheet2Rows = [
-            { height: 28, cells: [{ v: `BẢNG KÊ DOANH THU, SỐ LY & ĐỐI SOÁT KÉT THEO NGÀY — THÁNG ${mm}/${yyyy}`, s: STYLES.TITLE }] },
+            { height: 28, cells: [{ v: `BẢNG KÊ DOANH THU, SỐ LY & ĐỐI SOÁT KÉT THEO NGÀY (${scopeLabel}) — THÁNG ${mm}/${yyyy}`, s: STYLES.TITLE }] },
             { height: 18, cells: [{ v: 'Bao gồm toàn bộ các ngày trong tháng tính đến hiện tại (tự động tính chuyển tiếp tiền két đầu ngày)', s: STYLES.SUBTITLE }] },
             [],
             {
@@ -840,10 +1014,9 @@ exports.exportMonthlyExcel = async (req, res) => {
             const dStr = `${range.month}-${String(day).padStart(2, '0')}`;
             const dayOrders = ordersByDate[dStr] || [];
             const dayExps = expensesByDate[dStr] || [];
-            const cRow = cashByDate[dStr] || null;
+            const hasCashRow = targetBranches.some(br => Boolean(cashByBranchDate[`${br.id}__${dStr}`]));
 
-            // Bỏ qua các ngày tương lai chưa diễn ra nếu không có dữ liệu
-            if (dStr > todayStr && dayOrders.length === 0 && dayExps.length === 0 && !cRow) {
+            if (dStr > todayStr && dayOrders.length === 0 && dayExps.length === 0 && !hasCashRow) {
                 continue;
             }
 
@@ -869,27 +1042,55 @@ exports.exportMonthlyExcel = async (req, res) => {
 
             const dExpTotal = dayExps.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
-            // Tính két đầu ngày & cuối ngày chuẩn logic rollover
-            let dInitial = 0;
-            if (cRow && Number(cRow.is_manual_initial) === 1) {
-                dInitial = parseFloat(cRow.initial_cash) || 0;
-                hasPriorCarryAnchor = true;
-            } else if (hasPriorCarryAnchor || dStr > ROLLOVER_CUTOFF_DATE) {
-                dInitial = runningCarryOver;
+            let dInitialSum = 0;
+            let dExpectedEndingSum = 0;
+            let dActualEndingSum = 0;
+            let hasAnyActual = false;
+            const noteParts = [];
+
+            for (const br of targetBranches) {
+                const bid = br.id;
+                const state = branchCarryState[bid];
+                const cRow = cashByBranchDate[`${bid}__${dStr}`] || null;
+                const bCash = dayOrders.filter(o => (o.branch_id || 1) === bid && o.payment_method !== 'transfer')
+                    .reduce((s, o) => s + (parseFloat(o.total_amount) || 0), 0);
+                const bExp = dayExps.filter(e => (e.branch_id || 1) === bid)
+                    .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+
+                let bInit = 0;
+                if (cRow && Number(cRow.is_manual_initial) === 1) {
+                    bInit = parseFloat(cRow.initial_cash) || 0;
+                    state.hasAnchor = true;
+                } else if (state.hasAnchor || dStr > ROLLOVER_CUTOFF_DATE) {
+                    bInit = state.carry;
+                }
+
+                const bExpEnd = bInit + bCash - bExp;
+                const bActual = cRow && cRow.actual_ending_cash !== null && cRow.actual_ending_cash !== undefined
+                    ? parseFloat(cRow.actual_ending_cash)
+                    : null;
+
+                if (bActual !== null) {
+                    hasAnyActual = true;
+                    dActualEndingSum += bActual;
+                    state.carry = bActual;
+                    state.hasAnchor = true;
+                } else {
+                    dActualEndingSum += bExpEnd; // fallback when summing across branches where one didn't close
+                    if (state.hasAnchor || dStr >= ROLLOVER_CUTOFF_DATE) {
+                        state.carry = bExpEnd;
+                    }
+                }
+
+                dInitialSum += bInit;
+                dExpectedEndingSum += bExpEnd;
+                if (cRow?.notes) noteParts.push(targetBranches.length > 1 ? `${br.code}: ${cRow.notes}` : cRow.notes);
             }
 
-            const dExpectedEnding = dInitial + dCash - dExpTotal;
-            const dActualEnding = cRow && cRow.actual_ending_cash !== null && cRow.actual_ending_cash !== undefined
-                ? parseFloat(cRow.actual_ending_cash)
+            const dActualDisplay = hasAnyActual
+                ? (targetBranches.length === 1 ? dActualEndingSum : dActualEndingSum)
                 : null;
-            const dDiff = dActualEnding !== null ? (dActualEnding - dExpectedEnding) : null;
-
-            if (dActualEnding !== null) {
-                runningCarryOver = dActualEnding;
-                hasPriorCarryAnchor = true;
-            } else if (hasPriorCarryAnchor || dStr >= ROLLOVER_CUTOFF_DATE) {
-                runningCarryOver = dExpectedEnding;
-            }
+            const dDiff = dActualDisplay !== null ? (dActualDisplay - dExpectedEndingSum) : null;
 
             sheet2Rows.push({
                 cells: [
@@ -903,11 +1104,11 @@ exports.exportMonthlyExcel = async (req, res) => {
                     { v: dCogs, s: STYLES.CURRENCY },
                     { v: dRevenue - dCogs, s: STYLES.CURRENCY },
                     { v: dExpTotal, s: STYLES.CURRENCY },
-                    { v: dInitial, s: STYLES.CURRENCY },
-                    { v: dExpectedEnding, s: STYLES.CURRENCY },
-                    dActualEnding !== null ? { v: dActualEnding, s: STYLES.CURRENCY } : { v: '', s: STYLES.CENTER },
+                    { v: dInitialSum, s: STYLES.CURRENCY },
+                    { v: dExpectedEndingSum, s: STYLES.CURRENCY },
+                    dActualDisplay !== null ? { v: dActualDisplay, s: STYLES.CURRENCY } : { v: '', s: STYLES.CENTER },
                     dDiff !== null ? { v: dDiff, s: STYLES.CURRENCY } : { v: '', s: STYLES.CENTER },
-                    { v: cRow?.notes || '', s: STYLES.TEXT }
+                    { v: noteParts.join(' | '), s: STYLES.TEXT }
                 ]
             });
         }
@@ -933,14 +1134,12 @@ exports.exportMonthlyExcel = async (req, res) => {
             ]
         });
 
-        // =========================================================================
         // SHEET 3: 3. Chi Tiết Món & Topping
-        // =========================================================================
         const sortedItems = Object.values(itemAgg).sort((a, b) => b.qty - a.qty || b.sales - a.sales);
         const sortedToppings = Object.values(toppingAgg).sort((a, b) => b.qty - a.qty || b.sales - a.sales);
 
         const sheet3Rows = [
-            { height: 28, cells: [{ v: `THỐNG KÊ SỐ LƯỢNG & LỢI NHUẬN TỪNG MÓN / TOPPING — THÁNG ${mm}/${yyyy}`, s: STYLES.TITLE }] },
+            { height: 28, cells: [{ v: `THỐNG KÊ MÓN & TOPPING (${scopeLabel}) — THÁNG ${mm}/${yyyy}`, s: STYLES.TITLE }] },
             [],
             { height: 22, cells: [{ v: 'I. DANH SÁCH MÓN NƯỚC BÁN RA TRONG THÁNG (CHƯA BAO GỒM TOPPING GỌI THÊM)', s: STYLES.SECTION }] },
             {
@@ -1043,17 +1242,16 @@ exports.exportMonthlyExcel = async (req, res) => {
             ]
         });
 
-        // =========================================================================
         // SHEET 4: 4. Sổ Chi & Hóa Đơn
-        // =========================================================================
         const sheet4Rows = [
-            { height: 28, cells: [{ v: `SỔ CHI TIẾT KHOẢN CHI & DANH SÁCH HÓA ĐƠN — THÁNG ${mm}/${yyyy}`, s: STYLES.TITLE }] },
+            { height: 28, cells: [{ v: `SỔ CHI & NHẬT KÝ HÓA ĐƠN (${scopeLabel}) — THÁNG ${mm}/${yyyy}`, s: STYLES.TITLE }] },
             [],
             { height: 22, cells: [{ v: 'I. DANH SÁCH CÁC KHOẢN CHI TỪ KÉT TRONG THÁNG', s: STYLES.SECTION }] },
             {
                 height: 25,
                 cells: [
                     { v: 'STT', s: STYLES.HEADER_CENTER },
+                    { v: 'Chi nhánh', s: STYLES.HEADER_CENTER },
                     { v: 'Ngày chi', s: STYLES.HEADER_CENTER },
                     { v: 'Giờ nhập', s: STYLES.HEADER_CENTER },
                     { v: 'Danh mục chi', s: STYLES.HEADER_LEFT },
@@ -1067,6 +1265,7 @@ exports.exportMonthlyExcel = async (req, res) => {
             sheet4Rows.push({
                 cells: [
                     { v: idx + 1, s: STYLES.CENTER },
+                    { v: ex.branch_code || `CN${ex.branch_id || 1}`, s: STYLES.CENTER },
                     { v: formatVNDate(ex.date_str), s: STYLES.CENTER },
                     { v: ex.time_str || '', s: STYLES.CENTER },
                     { v: ex.category, s: STYLES.TEXT },
@@ -1084,6 +1283,7 @@ exports.exportMonthlyExcel = async (req, res) => {
                 { v: '', s: STYLES.TOTAL_LABEL },
                 { v: '', s: STYLES.TOTAL_LABEL },
                 { v: '', s: STYLES.TOTAL_LABEL },
+                { v: '', s: STYLES.TOTAL_LABEL },
                 { v: totalExpensesMonth, s: STYLES.TOTAL_CURRENCY }
             ]
         });
@@ -1093,6 +1293,7 @@ exports.exportMonthlyExcel = async (req, res) => {
             height: 25,
             cells: [
                 { v: 'Mã đơn', s: STYLES.HEADER_CENTER },
+                { v: 'Chi nhánh', s: STYLES.HEADER_CENTER },
                 { v: 'Ngày', s: STYLES.HEADER_CENTER },
                 { v: 'Giờ', s: STYLES.HEADER_CENTER },
                 { v: 'Thanh toán', s: STYLES.HEADER_CENTER },
@@ -1130,6 +1331,7 @@ exports.exportMonthlyExcel = async (req, res) => {
             sheet4Rows.push({
                 cells: [
                     { v: `#${o.id}`, s: STYLES.CENTER },
+                    { v: o.branch_code || `CN${o.branch_id || 1}`, s: STYLES.CENTER },
                     { v: formatVNDate(o.date_str), s: STYLES.CENTER },
                     { v: o.time_str, s: STYLES.CENTER },
                     { v: o.payment_method === 'transfer' ? 'Chuyển khoản' : 'Tiền mặt', s: STYLES.CENTER },
@@ -1148,6 +1350,7 @@ exports.exportMonthlyExcel = async (req, res) => {
             height: 24,
             cells: [
                 { v: 'TỔNG', s: STYLES.TOTAL_LABEL },
+                { v: '', s: STYLES.TOTAL_LABEL },
                 { v: `${totalOrdersMonth} đơn`, s: STYLES.TOTAL_LABEL },
                 { v: '', s: STYLES.TOTAL_LABEL },
                 { v: '', s: STYLES.TOTAL_LABEL },
@@ -1164,13 +1367,13 @@ exports.exportMonthlyExcel = async (req, res) => {
         const xlsxBuffer = buildXlsxWorkbook([
             {
                 name: '1. Tổng Quan Tháng',
-                columns: [46, 22, 40],
+                columns: [46, 22, 46],
                 merges: ['A1:C1', 'A2:C2'],
                 rows: sheet1Rows
             },
             {
                 name: '2. Theo Ngày',
-                columns: [13, 9, 9, 14, 17, 16, 16, 15, 16, 15, 16, 16, 16, 15, 26],
+                columns: [13, 9, 9, 14, 17, 16, 16, 15, 16, 15, 16, 16, 16, 15, 28],
                 merges: ['A1:O1', 'A2:O2'],
                 rows: sheet2Rows
             },
@@ -1182,13 +1385,13 @@ exports.exportMonthlyExcel = async (req, res) => {
             },
             {
                 name: '4. Sổ Chi & Hóa Đơn',
-                columns: [10, 13, 11, 16, 10, 52, 14, 16, 15, 16, 24],
-                merges: ['A1:K1'],
+                columns: [10, 11, 13, 11, 16, 10, 50, 14, 16, 15, 16, 24],
+                merges: ['A1:L1'],
                 rows: sheet4Rows
             }
         ]);
 
-        const filename = `Bao_Cao_EmBong_Thang_${mm}_${yyyy}.xlsx`;
+        const filename = `Bao_Cao_EmBong_${scopeFilePart}Thang_${mm}_${yyyy}.xlsx`;
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
         res.send(xlsxBuffer);

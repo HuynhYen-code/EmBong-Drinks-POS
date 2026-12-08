@@ -3,24 +3,52 @@
     <!-- Top Bar -->
     <header class="bg-white shadow-2xs z-20 border-b border-gray-100 h-14 sm:h-16 shrink-0">
       <div class="h-full px-3 sm:px-6 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <img src="/logo.jpg" alt="Em Bông Logo" class="h-10 sm:h-11 w-auto object-contain rounded-lg shrink-0" />
-          <div class="hidden md:flex items-center gap-1.5 px-3 py-1 bg-brand-50 text-brand-600 rounded-full font-bold text-xs border border-brand-200/60">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <img src="/logo.jpg" alt="Em Bông Logo" class="h-9 sm:h-11 w-auto object-contain rounded-lg shrink-0" />
+          <!-- Bộ chọn Chi Nhánh trực quan -->
+          <div v-if="branches.length > 0" class="flex items-center bg-gray-100 p-0.5 sm:p-1 rounded-xl border border-gray-200/80 shrink-0">
+            <button
+              v-for="b in branches"
+              :key="b.id"
+              type="button"
+              @click="setPosBranch(b.id)"
+              :class="[
+                'px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1',
+                Number(selectedPosBranchId) === Number(b.id)
+                  ? (Number(b.id) === 1 ? 'bg-brand-500 text-white shadow-2xs' : 'bg-indigo-600 text-white shadow-2xs')
+                  : 'text-gray-600 hover:text-gray-900'
+              ]"
+            >
+              <span>📍</span>
+              <span>{{ b.code }}</span>
+            </button>
+          </div>
+          <div class="hidden xl:flex items-center gap-1.5 px-3 py-1 bg-brand-50 text-brand-600 rounded-full font-bold text-xs border border-brand-200/60">
             <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
-            Quầy Bán Hàng
+            {{ activeBranch ? activeBranch.name : 'Quầy Bán Hàng' }}
           </div>
         </div>
 
         <!-- Quick Actions -->
         <div class="flex items-center gap-1.5 sm:gap-2.5">
+          <!-- Cổng Nhân Viên / Chấm Công -->
+          <router-link
+            to="/staff"
+            class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 font-bold text-xs sm:text-sm flex items-center gap-1 transition"
+            title="Chấm công, đăng ký lịch & phiếu lương"
+          >
+            <span>⏰</span>
+            <span class="hidden sm:inline">Chấm Công</span>
+          </router-link>
+
           <!-- Tra cứu Công thức pha chế nhanh -->
           <button
             @click="openRecipeDrawer"
-            class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+            class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
             title="Tra cứu nhanh công thức pha chế"
           >
             <span>📖</span>
-            <span>Công Thức</span>
+            <span class="hidden md:inline">Công Thức</span>
           </button>
 
           <!-- Bật/Tắt Âm thanh thanh toán -->
@@ -614,13 +642,14 @@
             </div>
           </div>
 
-          <!-- Chi tiết Chuyển khoản + Mã QR VietQR Động -->
+          <!-- Chi tiết Chuyển khoản + Mã QR VietQR Động theo Chi nhánh -->
           <div v-else class="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 space-y-3">
-            <!-- Đã cấu hình VietQR & không đang sửa -->
-            <div v-if="hasBankConfig && !isEditingBank" class="flex flex-col items-center text-center">
+            <div v-if="hasBankConfig" class="flex flex-col items-center text-center">
               <div class="w-full flex items-center justify-between mb-2">
-                <span class="text-xs font-extrabold text-blue-800">📲 Quét mã VietQR tự điền số tiền</span>
-                <button type="button" @click="isEditingBank = true" class="text-[11px] font-bold text-blue-600 hover:underline">⚙️ Đổi TK</button>
+                <span class="text-xs font-extrabold text-blue-800">
+                  📲 Quét mã VietQR ({{ activeBranch ? activeBranch.code : 'Quán' }})
+                </span>
+                <span class="text-[11px] font-bold text-blue-600">{{ effectiveBankSettings.bank_short_name }}</span>
               </div>
               <div class="bg-white p-2.5 rounded-2xl shadow-xs border border-blue-100">
                 <img
@@ -630,47 +659,19 @@
                 />
               </div>
               <div class="mt-2 text-xs font-bold text-gray-700">
-                {{ bankSettings.bank_short_name }} · {{ bankSettings.account_no }}
+                {{ effectiveBankSettings.bank_short_name }} · {{ effectiveBankSettings.account_no }}
               </div>
-              <div v-if="bankSettings.account_name" class="text-[11px] font-semibold text-gray-500 uppercase">
-                {{ bankSettings.account_name }}
+              <div v-if="effectiveBankSettings.account_name" class="text-[11px] font-semibold text-gray-500 uppercase">
+                {{ effectiveBankSettings.account_name }}
               </div>
             </div>
 
-            <!-- Chưa cấu hình hoặc đang sửa TK nhận QR -->
-            <div v-else class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-blue-800">⚙️ Cài đặt Ngân hàng tạo mã VietQR</span>
-                <button v-if="hasBankConfig" type="button" @click="isEditingBank = false" class="text-xs font-bold text-gray-500">Đóng</button>
-              </div>
-              <select
-                v-model="bankSettings.bank_bin"
-                @change="onBankSelectChange"
-                class="w-full px-3 py-2 bg-white border border-blue-200 rounded-xl text-xs font-bold text-gray-700 outline-none"
-              >
-                <option value="">-- Chọn Ngân hàng --</option>
-                <option v-for="b in VIETQR_BANKS" :key="b.bin" :value="b.bin">{{ b.name }}</option>
-              </select>
-              <input
-                v-model="bankSettings.account_no"
-                type="text"
-                placeholder="Số tài khoản nhận tiền..."
-                class="w-full px-3 py-2 bg-white border border-blue-200 rounded-xl text-xs font-bold text-gray-700 outline-none"
-              />
-              <input
-                v-model="bankSettings.account_name"
-                type="text"
-                placeholder="Tên chủ tài khoản (Không dấu, VD: NGUYEN VAN A)"
-                class="w-full px-3 py-2 bg-white border border-blue-200 rounded-xl text-xs font-bold text-gray-700 uppercase outline-none"
-              />
-              <button
-                type="button"
-                @click="saveBankSettings"
-                :disabled="isSavingBank"
-                class="w-full py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition disabled:opacity-50"
-              >
-                {{ isSavingBank ? 'Đang lưu...' : 'Lưu & Hiện Mã QR' }}
-              </button>
+            <div v-else class="text-center py-4 space-y-1.5">
+              <div class="text-2xl">🏦</div>
+              <p class="text-xs font-bold text-blue-900">Chi nhánh này chưa cấu hình tài khoản VietQR</p>
+              <p class="text-[11px] text-gray-500 font-medium">
+                Chủ quán có thể cài đặt tài khoản ngân hàng cho từng chi nhánh tại Trang Quản Trị → Chi Nhánh & Cài Đặt.
+              </p>
             </div>
           </div>
 
@@ -829,9 +830,10 @@ import {
   preloadPaySound,
   unlockCheckoutAudio,
   playCheckoutSound,
-  QUICK_ITEM_NOTES,
-  VIETQR_BANKS
+  QUICK_ITEM_NOTES
 } from '../utils/helpers'
+import { staffToken, staffFetch } from '../utils/auth'
+import { branches, selectedPosBranchId, loadBranches, setPosBranch } from '../utils/branchStore'
 
 const menuItems = ref([])
 const toppings = ref([])
@@ -896,6 +898,18 @@ const categories = computed(() => {
 
 onMounted(async () => {
   preloadPaySound()
+  loadBranches()
+  // Nếu nhân viên đang đăng nhập & có ca mở, tự đồng bộ chi nhánh đang bán
+  if (staffToken.value) {
+    staffFetch('/attendance/my-today')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d?.active_open_shift?.branch_id) {
+          setPosBranch(d.active_open_shift.branch_id)
+        }
+      })
+      .catch(() => {})
+  }
   // 1. Tải tức thì từ bộ nhớ đệm localStorage (0ms) để nhân viên thao tác ngay lập tức
   try {
     const cachedRaw = localStorage.getItem(POS_CACHE_KEY)
@@ -1048,48 +1062,36 @@ const quickCashAmounts = computed(() => {
 
 const changeAmount = computed(() => (Number(customerGiven.value) || 0) - finalPayableAmount.value)
 
-// VietQR Dynamic URL
-const hasBankConfig = computed(() => Boolean(bankSettings.value.bank_bin && bankSettings.value.account_no))
+// VietQR Dynamic URL (Ưu tiên TK theo Chi nhánh, fallback sang cài đặt chung)
+const activeBranch = computed(() =>
+  branches.value.find(b => Number(b.id) === Number(selectedPosBranchId.value)) || null
+)
+
+const effectiveBankSettings = computed(() => {
+  const b = activeBranch.value
+  if (b && b.bank_bin && b.account_no) {
+    return {
+      bank_bin: b.bank_bin,
+      bank_short_name: b.bank_short_name || '',
+      account_no: b.account_no,
+      account_name: b.account_name || ''
+    }
+  }
+  return bankSettings.value
+})
+
+const hasBankConfig = computed(() => Boolean(effectiveBankSettings.value.bank_bin && effectiveBankSettings.value.account_no))
 
 const vietQrUrl = computed(() => {
   if (!hasBankConfig.value) return ''
-  const bin = encodeURIComponent(bankSettings.value.bank_bin.trim())
-  const acc = encodeURIComponent(bankSettings.value.account_no.trim())
+  const bin = encodeURIComponent(effectiveBankSettings.value.bank_bin.trim())
+  const acc = encodeURIComponent(effectiveBankSettings.value.account_no.trim())
   const amt = Math.round(finalPayableAmount.value)
-  const memo = encodeURIComponent(`Em Bong ${cartItemCount.value} ly`)
-  const accName = encodeURIComponent((bankSettings.value.account_name || '').trim())
+  const brCode = activeBranch.value?.code ? ` ${activeBranch.value.code}` : ''
+  const memo = encodeURIComponent(`Em Bong${brCode} ${cartItemCount.value} ly`)
+  const accName = encodeURIComponent((effectiveBankSettings.value.account_name || '').trim())
   return `https://img.vietqr.io/image/${bin}-${acc}-compact2.png?amount=${amt}&addInfo=${memo}&accountName=${accName}`
 })
-
-const onBankSelectChange = () => {
-  const found = VIETQR_BANKS.find(b => b.bin === bankSettings.value.bank_bin)
-  if (found) bankSettings.value.bank_short_name = found.shortName
-}
-
-const saveBankSettings = async () => {
-  if (isSavingBank.value) return
-  if (!bankSettings.value.bank_bin || !bankSettings.value.account_no) {
-    showToast('Vui lòng chọn Ngân hàng và nhập Số tài khoản', 'warning')
-    return
-  }
-  onBankSelectChange()
-  isSavingBank.value = true
-  try {
-    const res = await fetch(`${API_BASE}/settings`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(bankSettings.value)
-    })
-    if (res.ok) {
-      isEditingBank.value = false
-      showToast('Đã lưu tài khoản VietQR thành công!')
-    }
-  } catch (e) {
-    showToast('Lỗi lưu cấu hình ngân hàng', 'error')
-  } finally {
-    isSavingBank.value = false
-  }
-}
 
 // =========================================================================
 // Thao tác thêm nhanh 1 chạm & tùy chỉnh món
@@ -1316,6 +1318,7 @@ const executeCheckout = async () => {
 
   try {
     const payload = {
+      branch_id: selectedPosBranchId.value,
       client_request_id: checkoutRequestId.value,
       payment_method: selectedPaymentMethod.value,
       discount_amount: computedDiscountAmount.value,
@@ -1332,9 +1335,14 @@ const executeCheckout = async () => {
       }))
     }
 
+    const headers = { 'Content-Type': 'application/json' }
+    if (staffToken.value) {
+      headers['Authorization'] = `Bearer ${staffToken.value}`
+    }
+
     const res = await fetch(`${API_BASE}/orders/checkout`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload)
     })
 

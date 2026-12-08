@@ -1,0 +1,1030 @@
+<template>
+  <div class="min-h-dvh flex flex-col bg-surface text-textmain font-sans pb-20 sm:pb-6">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-gray-200 px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-2xs">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="/logo.jpg" alt="Em Bông" class="h-10 w-auto rounded-xl object-contain shrink-0" />
+        <div class="min-w-0">
+          <div class="font-extrabold text-sm sm:text-base text-textmain truncate">
+            {{ employee?.full_name || 'Nhân viên' }}
+          </div>
+          <div class="text-[11px] font-bold text-gray-500 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.2 rounded bg-brand-100 text-brand-700">{{ employee?.primary_branch_code || 'CN1' }}</span>
+            <span>{{ employeeRoleLabel }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          @click="goToPos"
+          class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-xs shadow-2xs"
+        >
+          🍹 Mở POS
+        </button>
+        <button
+          @click="logout"
+          class="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100"
+        >
+          Thoát
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Tabs -->
+    <div class="hidden sm:flex justify-center pt-4 px-4">
+      <div class="bg-white p-1.5 rounded-2xl border border-gray-200 shadow-2xs inline-flex gap-1">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          @click="switchTab(tab.id)"
+          :class="[
+            'px-4 py-2 rounded-xl text-sm font-extrabold transition flex items-center gap-1.5',
+            activeTab === tab.id ? 'bg-brand-500 text-white shadow-2xs' : 'text-gray-600 hover:bg-gray-50'
+          ]"
+        >
+          <span>{{ tab.icon }}</span>
+          <span>{{ tab.label }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="max-w-3xl w-full mx-auto p-3 sm:p-5 space-y-5 flex-1">
+      <!-- ==================== TAB 1: CHẤM CÔNG ==================== -->
+      <template v-if="activeTab === 'attendance'">
+        <!-- A. ĐANG TRONG CA -> FORM ĐÓNG CA & CHI RÚT KÉT -->
+        <template v-if="todayData.active_open_shift">
+          <div class="bg-gradient-to-r from-emerald-600 to-brand-600 text-white rounded-3xl p-5 shadow-md space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-extrabold">🟢 ĐANG TRONG CA LÀM VIỆC</span>
+                <h2 class="text-xl font-black mt-2">
+                  {{ todayData.active_open_shift.branch_name }} · {{ todayData.active_open_shift.shift_name || 'Ca làm việc' }}
+                </h2>
+                <p class="text-xs text-emerald-100 font-semibold mt-0.5">
+                  Đã mở ca lúc {{ todayData.active_open_shift.checkin_at.slice(11, 16) }} ({{ formatDateVN(todayData.active_open_shift.work_date) }})
+                </p>
+              </div>
+              <button
+                @click="goToPos"
+                class="px-3.5 py-2 rounded-xl bg-white text-brand-700 font-black text-xs shadow-sm shrink-0"
+              >
+                🍹 Bán Hàng POS →
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/20 text-xs">
+              <div>
+                <div class="text-emerald-100">Đầu két đã báo</div>
+                <div class="font-black text-sm">{{ formatPrice(todayData.active_open_shift.open_cash) }}</div>
+              </div>
+              <div>
+                <div class="text-emerald-100">Ly 700ml đầu ca</div>
+                <div class="font-black text-sm">{{ todayData.active_open_shift.open_cup_small }} ly</div>
+              </div>
+              <div>
+                <div class="text-emerald-100">Ly 1000ml đầu ca</div>
+                <div class="font-black text-sm">{{ todayData.active_open_shift.open_cup_large }} ly</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ghi khoản chi rút két trong ca -->
+          <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-sm text-textmain">💸 Chi Rút Két Trong Ca (Mua đá, chanh, sữa...)</h3>
+              <button @click="showExpenseForm = !showExpenseForm" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold">
+                {{ showExpenseForm ? 'Đóng' : '+ Thêm khoản chi' }}
+              </button>
+            </div>
+
+            <div v-if="showExpenseForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+              <select v-model="expForm.category" class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold">
+                <option value="Mua nguyên liệu ngoài">Mua nguyên liệu ngoài</option>
+                <option value="Vật dụng & Sửa chữa">Vật dụng & Sửa chữa</option>
+                <option value="Chi phí khác">Chi phí khác</option>
+              </select>
+              <input v-model.number="expForm.amount" type="number" placeholder="Số tiền (VNĐ)..." class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold" />
+              <div class="flex gap-2">
+                <input v-model="expForm.description" type="text" placeholder="Mua gì..." class="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium" />
+                <button @click="submitShiftExpense" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-extrabold text-xs shrink-0">Lưu</button>
+              </div>
+            </div>
+
+            <div v-if="todayData.active_open_expenses.length > 0" class="space-y-1.5 pt-1">
+              <div v-for="ex in todayData.active_open_expenses" :key="ex.id" class="flex justify-between text-xs px-3 py-2 rounded-xl bg-amber-50/60 border border-amber-100">
+                <span class="font-semibold text-gray-700">{{ ex.time }} · <strong>{{ ex.category }}</strong>: {{ ex.description }}</span>
+                <span class="font-black text-amber-700">-{{ formatPrice(ex.amount) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Báo cáo Cuối Ca -->
+          <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-extrabold text-lg text-textmain">🔴 Báo Cáo Cuối Ca & Kết Ca</h3>
+                <p class="text-xs text-gray-500 font-semibold">Đếm thực tế tiền mặt trong két và số ly còn lại trên quầy</p>
+              </div>
+              <span :class="['px-2.5 py-1 rounded-full text-[11px] font-bold', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
+                {{ gpsStatusText }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Tiền cuối két thực đếm (VNĐ) *</label>
+                <input v-model.number="closeForm.close_cash" type="number" min="0" placeholder="VD: 1250000" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Số ly 700ml còn lại *</label>
+                <input v-model.number="closeForm.close_cup_small" type="number" min="0" placeholder="VD: 35" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Số ly 1000ml còn lại *</label>
+                <input v-model.number="closeForm.close_cup_large" type="number" min="0" placeholder="VD: 22" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+              </div>
+            </div>
+
+            <!-- Châm thêm ly trong ca (nếu có khui bịch ly mới) -->
+            <div class="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-2">
+              <div class="text-xs font-extrabold text-blue-800">➕ Có khui thêm cây ly mới trong ca không? (Để 0 nếu không khui thêm)</div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Châm thêm ly 700ml</label>
+                  <input v-model.number="closeForm.restocked_cup_small" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Châm thêm ly 1000ml</label>
+                  <input v-model.number="closeForm.restocked_cup_large" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Checklist nguyên liệu cuối ca -->
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold text-gray-700 uppercase">📦 Kiểm Tra Tình Trạng Nguyên Liệu Cuối Ca</div>
+              <div class="space-y-2">
+                <div
+                  v-for="(chk, idx) in closeForm.checklist"
+                  :key="'c-' + idx"
+                  class="p-2.5 rounded-2xl bg-gray-50 border border-gray-200/80 space-y-2"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-bold text-xs sm:text-sm text-gray-800">{{ chk.name }}</span>
+                    <div class="flex gap-1">
+                      <button
+                        v-for="opt in checklistOptions"
+                        :key="opt.id"
+                        type="button"
+                        @click="chk.status = opt.id"
+                        :class="[
+                          'px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition',
+                          chk.status === opt.id ? opt.activeClass : 'bg-white text-gray-500 border-gray-200'
+                        ]"
+                      >
+                        {{ opt.label }}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    v-if="chk.status !== 'ok'"
+                    v-model="chk.note"
+                    type="text"
+                    placeholder="Ghi chú cụ thể (VD: Còn 1 bịch, cần mua thêm sáng mai)..."
+                    class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-semibold outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Chụp ảnh live cuối ca -->
+            <LiveCameraCapture
+              :photo-url="closeForm.photo_url"
+              :photo-source="closeForm.photo_source"
+              button-label="📸 Chụp Ảnh Quán Cuối Ca (Bắt buộc)"
+              :branch-label="todayData.active_open_shift.branch_code"
+              :employee-name="employee?.full_name"
+              stage-label="KẾT CA"
+              :gps-text="gpsStatusText"
+              @captured="onClosePhotoCaptured"
+              @cleared="closeForm.photo_url = ''"
+            />
+
+            <textarea
+              v-model="closeForm.note"
+              rows="2"
+              placeholder="Ghi chú cuối ca cho Chủ quán hoặc ca sau..."
+              class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:border-brand-500"
+            ></textarea>
+
+            <button
+              @click="submitCheckOut"
+              :disabled="isSubmitting"
+              class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-black text-base shadow-md disabled:opacity-60"
+            >
+              {{ isSubmitting ? 'Đang gửi báo cáo kết ca...' : '🔴 Gửi Báo Cáo & Kết Ca' }}
+            </button>
+          </div>
+        </template>
+
+        <!-- B. CHƯA MỞ CA -> FORM MỞ CA -->
+        <template v-else>
+          <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xl font-extrabold text-textmain">🟢 Báo Cáo Đầu Ca & Mở Ca</h2>
+                <p class="text-xs text-gray-500 font-semibold">Điền đúng số tiền đầu két, ly 700ml/1000ml, check nguyên liệu & chụp ảnh quán</p>
+              </div>
+              <button type="button" @click="requestGps" :class="['px-2.5 py-1 rounded-full text-[11px] font-bold', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
+                {{ gpsStatusText }}
+              </button>
+            </div>
+
+            <!-- Ca được phân hôm nay (nếu có) -->
+            <div v-if="todayData.today_schedules.length > 0" class="p-3.5 rounded-2xl bg-brand-50 border border-brand-200 space-y-2">
+              <div class="text-xs font-extrabold text-brand-800">📅 Ca bạn được phân hôm nay:</div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="sc in todayData.today_schedules"
+                  :key="sc.id"
+                  type="button"
+                  @click="selectScheduledShift(sc)"
+                  :class="[
+                    'px-3 py-2 rounded-xl text-xs font-extrabold border transition',
+                    openForm.schedule_id === sc.id ? 'bg-brand-500 text-white border-brand-500' : 'bg-white text-brand-700 border-brand-200'
+                  ]"
+                >
+                  {{ sc.branch_code }} · {{ sc.shift_name }} ({{ sc.start_time }}–{{ sc.end_time }})
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Chi nhánh làm việc *</label>
+                <select v-model="openForm.branch_id" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm">
+                  <option v-for="b in todayData.branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Khung ca làm việc *</label>
+                <select v-model="openForm.shift_template_id" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm">
+                  <option v-for="t in todayData.shift_templates" :key="t.id" :value="t.id">{{ t.name }} ({{ t.start_time }}–{{ t.end_time }})</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Phát hiện đồng nghiệp đang mở ca cùng chi nhánh -->
+            <label v-if="otherOpenSameBranch" class="flex items-center gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-900 cursor-pointer">
+              <input type="checkbox" v-model="openForm.is_co_worker" />
+              <span>{{ otherOpenSameBranch.employee_name }} đang mở ca tại chi nhánh này — Tôi vào làm chung ca (không tính lệch két riêng)</span>
+            </label>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Tiền đầu két (VNĐ) *</label>
+                <input v-model.number="openForm.open_cash" type="number" min="0" placeholder="VD: 500000" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Số ly 700ml đầu ca *</label>
+                <input v-model.number="openForm.open_cup_small" type="number" min="0" placeholder="VD: 50" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Số ly 1000ml đầu ca *</label>
+                <input v-model.number="openForm.open_cup_large" type="number" min="0" placeholder="VD: 30" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+              </div>
+            </div>
+
+            <!-- Checklist nguyên liệu đầu ca -->
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold text-gray-700 uppercase">📦 Kiểm Tra Nguyên Liệu & Quầy Đầu Ca</div>
+              <div class="space-y-2">
+                <div
+                  v-for="(chk, idx) in openForm.checklist"
+                  :key="'o-' + idx"
+                  class="p-2.5 rounded-2xl bg-gray-50 border border-gray-200/80 space-y-2"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-bold text-xs sm:text-sm text-gray-800">{{ chk.name }}</span>
+                    <div class="flex gap-1">
+                      <button
+                        v-for="opt in checklistOptions"
+                        :key="opt.id"
+                        type="button"
+                        @click="chk.status = opt.id"
+                        :class="[
+                          'px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition',
+                          chk.status === opt.id ? opt.activeClass : 'bg-white text-gray-500 border-gray-200'
+                        ]"
+                      >
+                        {{ opt.label }}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    v-if="chk.status !== 'ok'"
+                    v-model="chk.note"
+                    type="text"
+                    placeholder="Ghi chú nguyên liệu thiếu / hư..."
+                    class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-semibold outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <LiveCameraCapture
+              :photo-url="openForm.photo_url"
+              :photo-source="openForm.photo_source"
+              button-label="📸 Chụp Ảnh Quán Sau Khi Mở (Bắt buộc)"
+              :branch-label="selectedOpenBranchCode"
+              :employee-name="employee?.full_name"
+              stage-label="MỞ CA"
+              :gps-text="gpsStatusText"
+              @captured="onOpenPhotoCaptured"
+              @cleared="openForm.photo_url = ''"
+            />
+
+            <textarea
+              v-model="openForm.note"
+              rows="2"
+              placeholder="Ghi chú thêm lúc mở ca (nếu có)..."
+              class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:border-brand-500"
+            ></textarea>
+
+            <button
+              @click="submitCheckIn"
+              :disabled="isSubmitting"
+              class="w-full py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-base shadow-md disabled:opacity-60"
+            >
+              {{ isSubmitting ? 'Đang mở ca...' : '🟢 Xác Nhận Mở Ca Làm Việc' }}
+            </button>
+          </div>
+        </template>
+
+        <!-- Lịch sử ca gần đây -->
+        <div v-if="todayData.recent_attendances.length > 0" class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
+          <h3 class="font-extrabold text-sm text-textmain">🕘 Các Ca Làm Gần Đây Của Bạn</h3>
+          <div class="space-y-2">
+            <div
+              v-for="r in todayData.recent_attendances"
+              :key="r.id"
+              class="p-3 rounded-2xl bg-surface border border-gray-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+            >
+              <div>
+                <div class="font-extrabold text-textmain">
+                  {{ r.branch_code }} · {{ formatDateVN(r.work_date) }} ({{ r.shift_name || 'Ca' }})
+                </div>
+                <div class="text-gray-500 font-semibold">
+                  {{ r.checkin_at.slice(11, 16) }} – {{ r.checkout_at ? r.checkout_at.slice(11, 16) : '' }} · {{ r.payable_minutes }} phút · <strong class="text-emerald-700">{{ formatPrice(r.calculated_pay) }}</strong>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  @click="copyTextToClipboard(r.zalo_report_text)"
+                  class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 font-bold hover:bg-blue-100"
+                >
+                  📋 Copy Zalo
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ==================== TAB 2: ĐĂNG KÝ LỊCH RẢNH ==================== -->
+      <template v-else-if="activeTab === 'availability'">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-textmain">🙋 Đăng Ký Lịch Rảnh Tuần</h2>
+              <p class="text-xs text-gray-500 font-semibold">
+                Chọn tất cả các ca bạn có thể đi làm. Chủ quán sẽ ưu tiên xếp nhiều ca hơn cho các bạn đăng ký rảnh nhiều.
+              </p>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button @click="shiftAvailWeek(-7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">◀ Tuần trước</button>
+              <button @click="shiftAvailWeek(7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tuần sau ▶</button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between text-xs font-extrabold text-brand-800">
+            <span>📅 Tuần: {{ formatDateVN(availData.week_dates[0]) }} – {{ formatDateVN(availData.week_dates[6]) }}</span>
+            <span>Đã chọn: {{ selectedAvailKeys.size }} ca rảnh</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[540px] border-collapse border border-gray-200 rounded-2xl overflow-hidden text-xs">
+              <thead>
+                <tr class="bg-gray-50 border-b border-gray-200">
+                  <th class="p-2.5 text-left font-extrabold text-gray-600">Ca</th>
+                  <th v-for="(d, idx) in availData.week_dates" :key="d" class="p-2 text-center font-extrabold border-l border-gray-200">
+                    <div>{{ DAY_LABELS[idx] }}</div>
+                    <div class="text-[11px] text-gray-400">{{ d.slice(8, 10) }}/{{ d.slice(5, 7) }}</div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                <tr v-for="tpl in availData.shift_templates" :key="tpl.id">
+                  <td class="p-2.5 bg-surface font-bold">
+                    <div>{{ tpl.name }}</div>
+                    <div class="text-[11px] text-gray-400">{{ tpl.start_time }}–{{ tpl.end_time }}</div>
+                  </td>
+                  <td v-for="d in availData.week_dates" :key="d" class="p-1.5 border-l border-gray-200 text-center">
+                    <button
+                      type="button"
+                      @click="toggleAvail(d, tpl.id)"
+                      :class="[
+                        'w-full py-3 rounded-xl font-extrabold transition border',
+                        selectedAvailKeys.has(`${d}__${tpl.id}`)
+                          ? 'bg-emerald-500 text-white border-emerald-600 shadow-2xs'
+                          : 'bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100'
+                      ]"
+                    >
+                      {{ selectedAvailKeys.has(`${d}__${tpl.id}`) ? '✓ Rảnh' : 'Bận' }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <label class="flex items-center gap-2.5 p-3 rounded-2xl bg-blue-50/70 border border-blue-100 text-xs font-bold text-blue-900 cursor-pointer">
+            <input type="checkbox" v-model="availAllowOtherBranch" />
+            <span>Sẵn sàng hỗ trợ làm ở chi nhánh còn lại (CN1 ↔ CN2) nếu quán cần sắp xếp</span>
+          </label>
+
+          <button
+            @click="saveAvailability"
+            :disabled="isSavingAvail"
+            class="w-full py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-sm shadow-sm"
+          >
+            {{ isSavingAvail ? 'Đang gửi...' : `💾 Gửi Lịch Rảnh (${selectedAvailKeys.size} ca)` }}
+          </button>
+        </div>
+      </template>
+
+      <!-- ==================== TAB 3: LỊCH LÀM VIỆC ==================== -->
+      <template v-else-if="activeTab === 'schedule'">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-textmain">📅 Thời Khóa Biểu Tuần Đã Công Bố</h2>
+              <p class="text-xs text-gray-500 font-semibold">
+                Tuần: {{ formatDateVN(pubSchedule.week_dates[0]) }} – {{ formatDateVN(pubSchedule.week_dates[6]) }}
+              </p>
+            </div>
+            <div class="flex gap-1.5">
+              <button @click="shiftPubWeek(-7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">◀ Tuần trước</button>
+              <button @click="shiftPubWeek(7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tuần sau ▶</button>
+            </div>
+          </div>
+
+          <div v-if="pubSchedule.schedules.length === 0" class="py-10 text-center text-gray-400 font-bold text-sm bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+            Chủ quán chưa công bố lịch làm việc cho tuần này.
+          </div>
+
+          <div v-else v-for="br in pubSchedule.branches" :key="br.id" class="space-y-2">
+            <div class="flex items-center gap-2">
+              <span :class="['px-2.5 py-0.5 rounded-lg text-xs font-black text-white', br.id === 1 ? 'bg-brand-500' : 'bg-indigo-600']">{{ br.code }}</span>
+              <h3 class="font-extrabold text-sm text-textmain">{{ br.name }}</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[680px] border-collapse border border-gray-200 rounded-xl text-xs">
+                <thead>
+                  <tr class="bg-gray-50 border-b border-gray-200">
+                    <th class="p-2 text-left font-extrabold w-28">Ca</th>
+                    <th v-for="(d, idx) in pubSchedule.week_dates" :key="d" class="p-2 text-center font-extrabold border-l border-gray-200">
+                      {{ DAY_LABELS[idx] }} ({{ d.slice(8, 10) }}/{{ d.slice(5, 7) }})
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200">
+                  <tr v-for="tpl in pubSchedule.shift_templates" :key="tpl.id">
+                    <td class="p-2 bg-surface font-bold">
+                      <div>{{ tpl.name }}</div>
+                      <div class="text-[10px] text-gray-400">{{ tpl.start_time }}–{{ tpl.end_time }}</div>
+                    </td>
+                    <td v-for="d in pubSchedule.week_dates" :key="d" class="p-1.5 border-l border-gray-200 text-center">
+                      <div
+                        v-for="s in getPubSlot(br.id, d, tpl.id)"
+                        :key="s.id"
+                        :class="[
+                          'px-1.5 py-1 rounded-lg font-bold mb-1 last:mb-0',
+                          Number(s.employee_id) === Number(pubSchedule.my_employee_id)
+                            ? 'bg-emerald-500 text-white shadow-2xs'
+                            : 'bg-gray-100 text-gray-700'
+                        ]"
+                      >
+                        {{ s.employee_name }}
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ==================== TAB 4: PHIẾU LƯƠNG CÁ NHÂN ==================== -->
+      <template v-else-if="activeTab === 'payroll'">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-textmain">💵 Phiếu Lương Cá Nhân</h2>
+              <p class="text-xs text-gray-500 font-semibold">
+                Kỳ: {{ formatDateVN(myPayFrom) }} – {{ formatDateVN(myPayTo) }}
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button @click="setMyPayPreset('this_week')" class="px-2.5 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tuần này</button>
+              <button @click="setMyPayPreset('last_week')" class="px-2.5 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tuần trước</button>
+              <button @click="setMyPayPreset('this_month')" class="px-2.5 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tháng này</button>
+            </div>
+          </div>
+
+          <template v-if="myPayslip">
+            <!-- Tiến độ thử việc nếu đang thử việc -->
+            <div v-if="myPayslip.employment_status === 'probation'" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5">
+              <div class="flex justify-between text-xs font-extrabold text-amber-900">
+                <span>🌱 Tiến độ Thử việc (Đủ {{ myPayslip.probation_target_shifts }} buổi xét lên Chính thức)</span>
+                <span>{{ myPayslip.probation_shifts_completed }} / {{ myPayslip.probation_target_shifts }} buổi</span>
+              </div>
+              <div class="h-2.5 bg-white rounded-full overflow-hidden border border-amber-200">
+                <div
+                  class="h-full bg-amber-500 rounded-full"
+                  :style="{ width: `${Math.min(100, (myPayslip.probation_shifts_completed / myPayslip.probation_target_shifts) * 100)}%` }"
+                ></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200/80">
+                <div class="text-[10px] font-bold uppercase text-gray-400">Số ca / Thời gian</div>
+                <div class="font-black text-base mt-0.5">{{ myPayslip.shifts_count }} ca</div>
+                <div class="text-xs font-semibold text-gray-500">{{ formatMinutesHM(myPayslip.total_minutes) }}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200/80">
+                <div class="text-[10px] font-bold uppercase text-gray-400">Lương ca</div>
+                <div class="font-black text-base text-brand-600 mt-0.5">{{ formatPrice(myPayslip.shift_pay) }}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200/80">
+                <div class="text-[10px] font-bold uppercase text-gray-400">Thưởng / Trừ</div>
+                <div class="text-xs font-bold text-emerald-600 mt-0.5">+{{ formatPrice(myPayslip.bonus_total) }}</div>
+                <div class="text-xs font-bold text-red-500">-{{ formatPrice(myPayslip.deduction_total) }}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div class="text-[10px] font-bold uppercase text-emerald-700">Thực Lĩnh</div>
+                <div class="font-black text-lg text-emerald-700 mt-0.5">{{ formatPrice(myPayslip.net_pay) }}</div>
+                <div class="text-[10px] font-bold" :class="myPayslip.is_paid ? 'text-emerald-600' : 'text-amber-600'">
+                  {{ myPayslip.is_paid ? '✓ Đã thanh toán' : 'Chưa thanh toán' }}
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="font-extrabold text-xs uppercase text-gray-400">Chi tiết các ca trong kỳ</div>
+              <div v-if="myPayslip.shifts.length === 0" class="text-center py-6 text-xs text-gray-400 bg-gray-50 rounded-2xl">
+                Chưa có ca làm nào trong kỳ này
+              </div>
+              <div
+                v-for="sh in myPayslip.shifts"
+                :key="sh.id"
+                class="p-3 rounded-2xl bg-surface border border-gray-200/70 flex items-center justify-between text-xs"
+              >
+                <div>
+                  <div class="font-extrabold text-textmain">{{ sh.branch_code }} · {{ formatDateVN(sh.work_date) }} ({{ sh.shift_name || 'Ca' }})</div>
+                  <div class="text-gray-500 font-semibold">{{ sh.checkin_time }}–{{ sh.checkout_time }} · {{ sh.payable_minutes }}p × {{ formatPrice(sh.hourly_rate_snapshot) }}/g</div>
+                </div>
+                <div class="text-right font-black text-emerald-700 text-sm">{{ formatPrice(sh.calculated_pay) }}</div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </main>
+
+    <!-- Bottom Mobile Tab Bar -->
+    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 grid grid-cols-4 h-16 z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+      <button
+        v-for="tab in tabs"
+        :key="'mob-' + tab.id"
+        @click="switchTab(tab.id)"
+        :class="[
+          'flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold transition',
+          activeTab === tab.id ? 'text-brand-600 bg-brand-50/70' : 'text-gray-500'
+        ]"
+      >
+        <span class="text-lg leading-none">{{ tab.icon }}</span>
+        <span>{{ tab.shortLabel }}</span>
+      </button>
+    </nav>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  getTodayVN,
+  getCurrentMonthVN,
+  getWeekStartVN,
+  addDaysStr,
+  formatDateVN,
+  formatMinutesHM,
+  formatPrice,
+  copyTextToClipboard,
+  showToast
+} from '../../utils/helpers'
+import { staffUser, clearStaffSession, staffFetch } from '../../utils/auth'
+import { setPosBranch } from '../../utils/branchStore'
+import LiveCameraCapture from '../../components/LiveCameraCapture.vue'
+
+const router = useRouter()
+const DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+const tabs = [
+  { id: 'attendance', icon: '⏰', label: 'Chấm Công', shortLabel: 'Chấm Công' },
+  { id: 'availability', icon: '🙋', label: 'Đăng Ký Rảnh', shortLabel: 'ĐK Rảnh' },
+  { id: 'schedule', icon: '📅', label: 'Lịch Làm', shortLabel: 'Lịch Làm' },
+  { id: 'payroll', icon: '💵', label: 'Phiếu Lương', shortLabel: 'Lương' }
+]
+
+const checklistOptions = [
+  { id: 'ok', label: 'Đủ', activeClass: 'bg-emerald-500 text-white border-emerald-600' },
+  { id: 'low', label: 'Sắp hết', activeClass: 'bg-amber-500 text-white border-amber-600' },
+  { id: 'out', label: 'Hết', activeClass: 'bg-red-600 text-white border-red-700' },
+  { id: 'damaged', label: 'Hư', activeClass: 'bg-purple-600 text-white border-purple-700' }
+]
+
+const activeTab = ref('attendance')
+const employee = computed(() => staffUser.value)
+const employeeRoleLabel = computed(() => {
+  if (!employee.value) return ''
+  if (employee.value.role === 'manager') return 'Quản lý'
+  return employee.value.employment_status === 'probation' ? 'Thử việc' : 'Chính thức'
+})
+
+// GPS
+const gpsState = ref({ lat: null, lng: null, error: '' })
+const gpsStatusText = computed(() => {
+  if (gpsState.value.lat) return `GPS OK (${Number(gpsState.value.lat).toFixed(4)})`
+  if (gpsState.value.error) return 'Chưa có GPS (Bấm thử lại)'
+  return 'Đang lấy GPS...'
+})
+
+const requestGps = () => {
+  if (!navigator.geolocation) {
+    gpsState.value.error = 'Không hỗ trợ GPS'
+    return
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      gpsState.value = { lat: pos.coords.latitude, lng: pos.coords.longitude, error: '' }
+    },
+    err => {
+      gpsState.value.error = err.message
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  )
+}
+
+// Tab 1: Attendance state
+const todayData = ref({
+  branches: [],
+  shift_templates: [],
+  checklist_items: [],
+  today_schedules: [],
+  active_open_shift: null,
+  active_open_expenses: [],
+  recent_attendances: [],
+  other_open_shifts_today: []
+})
+
+const openForm = ref({
+  branch_id: 1,
+  shift_template_id: 1,
+  schedule_id: null,
+  is_co_worker: false,
+  open_cash: '',
+  open_cup_small: '',
+  open_cup_large: '',
+  checklist: [],
+  photo_url: '',
+  photo_source: 'live_camera',
+  note: ''
+})
+
+const closeForm = ref({
+  close_cash: '',
+  close_cup_small: '',
+  close_cup_large: '',
+  restocked_cup_small: 0,
+  restocked_cup_large: 0,
+  checklist: [],
+  photo_url: '',
+  photo_source: 'live_camera',
+  note: ''
+})
+
+const showExpenseForm = ref(false)
+const expForm = ref({ category: 'Mua nguyên liệu ngoài', amount: null, description: '' })
+const isSubmitting = ref(false)
+
+const selectedOpenBranchCode = computed(() => {
+  const b = todayData.value.branches.find(x => Number(x.id) === Number(openForm.value.branch_id))
+  return b ? b.code : ''
+})
+
+const otherOpenSameBranch = computed(() =>
+  todayData.value.other_open_shifts_today.find(o => Number(o.branch_id) === Number(openForm.value.branch_id)) || null
+)
+
+const buildChecklistFromTemplate = (items) =>
+  (items || []).map(name => ({ name, status: 'ok', note: '' }))
+
+const loadTodayAttendance = async () => {
+  const res = await staffFetch('/attendance/my-today')
+  if (!res.ok) return
+  const data = await res.json()
+  todayData.value = data
+
+  if (!data.active_open_shift) {
+    openForm.value.branch_id = data.today_schedules[0]?.branch_id || employee.value?.primary_branch_id || data.branches[0]?.id || 1
+    openForm.value.shift_template_id = data.today_schedules[0]?.shift_template_id || data.shift_templates[0]?.id || 1
+    openForm.value.schedule_id = data.today_schedules[0]?.id || null
+    if (openForm.value.checklist.length === 0) {
+      openForm.value.checklist = buildChecklistFromTemplate(data.checklist_items)
+    }
+  } else {
+    setPosBranch(data.active_open_shift.branch_id)
+    if (closeForm.value.checklist.length === 0) {
+      closeForm.value.checklist = buildChecklistFromTemplate(data.checklist_items)
+    }
+  }
+}
+
+const selectScheduledShift = (sc) => {
+  openForm.value.branch_id = sc.branch_id
+  openForm.value.shift_template_id = sc.shift_template_id
+  openForm.value.schedule_id = sc.id
+}
+
+const onOpenPhotoCaptured = ({ photo_url, photo_source }) => {
+  openForm.value.photo_url = photo_url
+  openForm.value.photo_source = photo_source
+}
+
+const onClosePhotoCaptured = ({ photo_url, photo_source }) => {
+  closeForm.value.photo_url = photo_url
+  closeForm.value.photo_source = photo_source
+}
+
+const submitCheckIn = async () => {
+  if (openForm.value.open_cash === '' || openForm.value.open_cup_small === '' || openForm.value.open_cup_large === '') {
+    showToast('Vui lòng nhập đầy đủ tiền đầu két, số ly 700ml và 1000ml!', 'warning')
+    return
+  }
+  if (!openForm.value.photo_url) {
+    showToast('Vui lòng chụp ảnh tình trạng quán sau khi mở!', 'warning')
+    return
+  }
+
+  isSubmitting.value = true
+  try {
+    const res = await staffFetch('/attendance/check-in', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        branch_id: openForm.value.branch_id,
+        shift_template_id: openForm.value.shift_template_id,
+        schedule_id: openForm.value.schedule_id,
+        is_co_worker: openForm.value.is_co_worker,
+        open_cash: openForm.value.open_cash,
+        open_cup_small: openForm.value.open_cup_small,
+        open_cup_large: openForm.value.open_cup_large,
+        open_checklist: openForm.value.checklist,
+        open_note: openForm.value.note,
+        open_photo_url: openForm.value.photo_url,
+        open_photo_source: openForm.value.photo_source,
+        lat: gpsState.value.lat,
+        lng: gpsState.value.lng
+      })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      openForm.value.photo_url = ''
+      openForm.value.note = ''
+      await loadTodayAttendance()
+    } else {
+      showToast(data.error || 'Không thể mở ca', 'error', 4000)
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const submitShiftExpense = async () => {
+  if (!todayData.value.active_open_shift || !expForm.value.amount || expForm.value.amount <= 0) {
+    showToast('Vui lòng nhập số tiền > 0', 'warning')
+    return
+  }
+  const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/expenses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(expForm.value)
+  })
+  const data = await res.json()
+  if (res.ok) {
+    showToast(data.message)
+    expForm.value = { category: 'Mua nguyên liệu ngoài', amount: null, description: '' }
+    showExpenseForm.value = false
+    await loadTodayAttendance()
+  }
+}
+
+const submitCheckOut = async () => {
+  if (!todayData.value.active_open_shift) return
+  if (closeForm.value.close_cash === '' || closeForm.value.close_cup_small === '' || closeForm.value.close_cup_large === '') {
+    showToast('Vui lòng nhập đầy đủ tiền cuối két, số ly 700ml và 1000ml!', 'warning')
+    return
+  }
+  if (!closeForm.value.photo_url) {
+    showToast('Vui lòng chụp ảnh tình trạng quán cuối ca!', 'warning')
+    return
+  }
+
+  isSubmitting.value = true
+  try {
+    const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/check-out`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        close_cash: closeForm.value.close_cash,
+        close_cup_small: closeForm.value.close_cup_small,
+        close_cup_large: closeForm.value.close_cup_large,
+        restocked_cup_small: closeForm.value.restocked_cup_small || 0,
+        restocked_cup_large: closeForm.value.restocked_cup_large || 0,
+        close_checklist: closeForm.value.checklist,
+        close_note: closeForm.value.note,
+        close_photo_url: closeForm.value.photo_url,
+        close_photo_source: closeForm.value.photo_source,
+        lat: gpsState.value.lat,
+        lng: gpsState.value.lng
+      })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      closeForm.value = {
+        close_cash: '', close_cup_small: '', close_cup_large: '',
+        restocked_cup_small: 0, restocked_cup_large: 0,
+        checklist: buildChecklistFromTemplate(todayData.value.checklist_items),
+        photo_url: '', photo_source: 'live_camera', note: ''
+      }
+      await loadTodayAttendance()
+    } else {
+      showToast(data.error || 'Không thể kết ca', 'error', 4000)
+    }
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+// Tab 2: Availability
+const availWeekStart = ref(addDaysStr(getWeekStartVN(getTodayVN()), 7))
+const availData = ref({ week_dates: [], shift_templates: [], slots: [] })
+const selectedAvailKeys = ref(new Set())
+const availAllowOtherBranch = ref(true)
+const isSavingAvail = ref(false)
+
+const loadAvailability = async () => {
+  const res = await staffFetch(`/schedule/my-availability?week_start=${availWeekStart.value}`)
+  if (!res.ok) return
+  const data = await res.json()
+  availData.value = data
+  const s = new Set()
+  let allowOther = true
+  for (const sl of (data.slots || [])) {
+    s.add(`${sl.work_date}__${sl.shift_template_id}`)
+    allowOther = Number(sl.allow_other_branch) !== 0
+  }
+  selectedAvailKeys.value = s
+  availAllowOtherBranch.value = allowOther
+}
+
+const shiftAvailWeek = (delta) => {
+  availWeekStart.value = addDaysStr(availWeekStart.value, delta)
+  loadAvailability()
+}
+
+const toggleAvail = (dateStr, tplId) => {
+  const key = `${dateStr}__${tplId}`
+  const next = new Set(selectedAvailKeys.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  selectedAvailKeys.value = next
+}
+
+const saveAvailability = async () => {
+  isSavingAvail.value = true
+  try {
+    const slots = Array.from(selectedAvailKeys.value).map(k => {
+      const [work_date, shift_template_id] = k.split('__')
+      return { work_date, shift_template_id: Number(shift_template_id) }
+    })
+    const res = await staffFetch('/schedule/my-availability', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        week_start: availWeekStart.value,
+        allow_other_branch: availAllowOtherBranch.value,
+        slots
+      })
+    })
+    const data = await res.json()
+    if (res.ok) showToast(data.message)
+    else showToast(data.error || 'Lỗi lưu lịch rảnh', 'error')
+  } finally {
+    isSavingAvail.value = false
+  }
+}
+
+// Tab 3: Published Schedule
+const pubWeekStart = ref(getWeekStartVN(getTodayVN()))
+const pubSchedule = ref({ week_dates: [], branches: [], shift_templates: [], schedules: [], my_employee_id: null })
+
+const loadPublishedSchedule = async () => {
+  const res = await staffFetch(`/schedule/published?week_start=${pubWeekStart.value}`)
+  if (res.ok) pubSchedule.value = await res.json()
+}
+
+const shiftPubWeek = (delta) => {
+  pubWeekStart.value = addDaysStr(pubWeekStart.value, delta)
+  loadPublishedSchedule()
+}
+
+const getPubSlot = (branchId, workDate, tplId) =>
+  pubSchedule.value.schedules.filter(
+    s => Number(s.branch_id) === Number(branchId) && s.work_date === workDate && Number(s.shift_template_id) === Number(tplId)
+  )
+
+// Tab 4: My Payslip
+const myPayFrom = ref(getWeekStartVN(getTodayVN()))
+const myPayTo = ref(addDaysStr(myPayFrom.value, 6))
+const myPayslip = ref(null)
+
+const loadMyPayslip = async () => {
+  const res = await staffFetch(`/payroll/my-payslip?from=${myPayFrom.value}&to=${myPayTo.value}`)
+  if (res.ok) myPayslip.value = await res.json()
+}
+
+const setMyPayPreset = (p) => {
+  const today = getTodayVN()
+  const mon = getWeekStartVN(today)
+  if (p === 'this_week') {
+    myPayFrom.value = mon
+    myPayTo.value = addDaysStr(mon, 6)
+  } else if (p === 'last_week') {
+    myPayFrom.value = addDaysStr(mon, -7)
+    myPayTo.value = addDaysStr(mon, -1)
+  } else if (p === 'this_month') {
+    const ym = getCurrentMonthVN()
+    const [y, m] = ym.split('-').map(Number)
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
+    myPayFrom.value = `${ym}-01`
+    myPayTo.value = `${ym}-${String(lastDay).padStart(2, '0')}`
+  }
+  loadMyPayslip()
+}
+
+const switchTab = (tabId) => {
+  activeTab.value = tabId
+  if (tabId === 'attendance') loadTodayAttendance()
+  else if (tabId === 'availability') loadAvailability()
+  else if (tabId === 'schedule') loadPublishedSchedule()
+  else if (tabId === 'payroll') loadMyPayslip()
+}
+
+const goToPos = () => {
+  if (todayData.value.active_open_shift?.branch_id) {
+    setPosBranch(todayData.value.active_open_shift.branch_id)
+  } else if (employee.value?.primary_branch_id) {
+    setPosBranch(employee.value.primary_branch_id)
+  }
+  router.push('/pos')
+}
+
+const logout = () => {
+  clearStaffSession()
+  router.push('/staff/login')
+}
+
+onMounted(() => {
+  requestGps()
+  loadTodayAttendance()
+})
+</script>
