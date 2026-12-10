@@ -171,7 +171,7 @@
               Kỳ: {{ formatDateVN(activePayslip.period_start) }} – {{ formatDateVN(activePayslip.period_end) }} · {{ roleStatusLabel(activePayslip) }}
             </p>
           </div>
-          <button @click="activePayslip = null" class="w-9 h-9 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
+          <button @click="closePayslip" class="w-9 h-9 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
         </div>
 
         <div class="p-5 space-y-5 overflow-y-auto">
@@ -200,18 +200,22 @@
 
             <!-- VietQR trả lương -->
             <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex flex-col items-center justify-center text-center">
-              <template v-if="activePayslip.bank_bin && activePayslip.bank_account_no && activePayslip.net_pay > 0">
-                <img
-                  :src="buildVietQrUrl({
-                    bank_bin: activePayslip.bank_bin,
-                    account_no: activePayslip.bank_account_no,
-                    account_name: activePayslip.bank_account_name,
-                    amount: activePayslip.net_pay,
-                    memo: `Luong ${activePayslip.full_name} ${activePayslip.period_start}`
-                  })"
-                  alt="VietQR Lương"
-                  class="w-32 h-32 rounded-xl object-contain bg-white p-1 border border-blue-200"
-                />
+              <template v-if="activeVietQrUrl">
+                <button
+                  type="button"
+                  @click="showQrZoom = true"
+                  class="group flex flex-col items-center focus:outline-none"
+                  title="Bấm để phóng to mã QR"
+                >
+                  <img
+                    :src="activeVietQrUrl"
+                    alt="VietQR Lương"
+                    class="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl object-contain bg-white p-1.5 border border-blue-200 shadow-2xs cursor-zoom-in group-hover:scale-[1.02] transition"
+                  />
+                  <span class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-blue-200 text-[11px] font-extrabold text-blue-700 shadow-2xs group-hover:bg-blue-600 group-hover:text-white transition">
+                    🔍 Phóng to mã QR
+                  </span>
+                </button>
                 <div class="text-[11px] font-bold text-blue-900 mt-1.5">
                   {{ activePayslip.bank_short_name }} · {{ activePayslip.bank_account_no }}
                 </div>
@@ -326,17 +330,66 @@
               📸 Tải Ảnh Phiếu Lương (Gửi Zalo)
             </button>
           </div>
-          <button @click="activePayslip = null" class="px-5 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm text-gray-600">
+          <button @click="closePayslip" class="px-5 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm text-gray-600">
             Đóng
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Lightbox Phóng To VietQR -->
+    <div
+      v-if="showQrZoom && activePayslip && activeVietQrUrl"
+      @click.self="showQrZoom = false"
+      class="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="text-left">
+            <h4 class="font-extrabold text-base text-textmain">{{ activePayslip.full_name }}</h4>
+            <p class="text-xs font-bold text-gray-500">
+              {{ activePayslip.bank_short_name }} · {{ activePayslip.bank_account_no }}
+            </p>
+            <p v-if="activePayslip.bank_account_name" class="text-[11px] font-bold text-gray-400 uppercase">
+              {{ activePayslip.bank_account_name }}
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="showQrZoom = false"
+            class="w-8 h-8 rounded-full bg-gray-100 font-bold text-gray-500 shrink-0"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="bg-white p-2 rounded-2xl border border-blue-200 inline-block">
+          <img
+            :src="activeVietQrUrl"
+            alt="VietQR Lương Phóng To"
+            class="w-72 h-72 sm:w-80 sm:h-80 object-contain mx-auto"
+          />
+        </div>
+
+        <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[11px] font-bold uppercase text-emerald-700">Số tiền chuyển khoản</div>
+          <div class="font-black text-2xl text-emerald-700">{{ formatPrice(activePayslip.net_pay) }}</div>
+        </div>
+
+        <button
+          type="button"
+          @click="showQrZoom = false"
+          class="w-full py-2.5 rounded-xl bg-gray-800 hover:bg-black text-white font-bold text-sm"
+        >
+          Đóng
+        </button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
   getTodayVN,
   getCurrentMonthVN,
@@ -364,8 +417,30 @@ const payroll = ref({
 })
 
 const activePayslip = ref(null)
+const showQrZoom = ref(false)
 const adjForm = ref({ type: 'bonus', amount: null, reason: '' })
 const payOpts = ref({ log_expense: false, expense_branch_id: 1 })
+
+const activeVietQrUrl = computed(() => {
+  const p = activePayslip.value
+  if (!p || !p.bank_bin || !p.bank_account_no || !(Number(p.net_pay) > 0)) return ''
+  return buildVietQrUrl({
+    bank_bin: p.bank_bin,
+    account_no: p.bank_account_no,
+    account_name: p.bank_account_name,
+    amount: p.net_pay,
+    memo: `Luong ${p.full_name} ${p.period_start}`
+  })
+})
+
+const closePayslip = () => {
+  showQrZoom.value = false
+  activePayslip.value = null
+}
+
+watch(activePayslip, (val) => {
+  if (!val) showQrZoom.value = false
+})
 
 const presetBtnClass = (p) => [
   'px-3 py-1.5 rounded-xl text-xs font-extrabold transition',
