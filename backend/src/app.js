@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
 const { getMigrationState } = require('./config/autoMigrate');
-const { hasCloudinaryConfig } = require('./controllers/uploadController');
+const { hasCloudinaryConfig, getCloudinaryDiagnostic } = require('./controllers/uploadController');
 
 const authRoutes = require('./routes/authRoutes');
 const branchRoutes = require('./routes/branchRoutes');
@@ -59,7 +59,8 @@ app.get('/api/health', (req, res) => {
         status: 'ok',
         timestamp: new Date().toISOString(),
         migration: getMigrationState(),
-        cloudinary_configured: hasCloudinaryConfig()
+        cloudinary_configured: hasCloudinaryConfig(),
+        cloudinary_diagnostic: getCloudinaryDiagnostic()
     });
 });
 
