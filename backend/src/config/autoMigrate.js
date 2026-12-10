@@ -1,8 +1,9 @@
 const db = require('./db');
 
-const CURRENT_SCHEMA_VERSION = '2026_12_09_v2_branches_hr';
+const CURRENT_SCHEMA_VERSION = '2026_12_11_v3_branch_shift_times';
 
 let ordersColumnsVerified = false;
+let shiftTemplatesColumnsVerified = false;
 const migrationState = {
     status: 'pending',
     version: CURRENT_SCHEMA_VERSION,
@@ -72,6 +73,24 @@ async function ensureOrdersColumns(force = false) {
     return true;
 }
 
+async function ensureShiftTemplatesColumns(force = false) {
+    if (shiftTemplatesColumnsVerified && !force) return true;
+
+    const [colRows] = await db.query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shift_templates'`
+    );
+    const cols = new Set(colRows.map(r => String(getField(r, 'COLUMN_NAME') || '').toLowerCase()));
+
+    if (!cols.has('branch_times_json')) {
+        console.log('[Migration] Adding shift_templates.branch_times_json...');
+        await db.query('ALTER TABLE shift_templates ADD COLUMN branch_times_json TEXT DEFAULT NULL');
+    }
+
+    shiftTemplatesColumnsVerified = true;
+    return true;
+}
+
 async function autoMigrate() {
     migrationState.status = 'running';
     migrationState.errors = [];
@@ -93,6 +112,7 @@ async function autoMigrate() {
             );
             if (verRows.length > 0 && verRows[0].setting_value === CURRENT_SCHEMA_VERSION) {
                 ordersColumnsVerified = true;
+                shiftTemplatesColumnsVerified = true;
                 migrationState.status = 'up_to_date';
                 migrationState.lastRunAt = new Date().toISOString();
                 console.log('[Migration] Schema already up to date (fast path).');
@@ -356,12 +376,15 @@ async function autoMigrate() {
                         start_time VARCHAR(10) NOT NULL,
                         end_time VARCHAR(10) NOT NULL,
                         default_required_staff INT NOT NULL DEFAULT 1,
+                        branch_times_json TEXT DEFAULT NULL,
                         sort_order INT NOT NULL DEFAULT 1,
                         is_active TINYINT(1) NOT NULL DEFAULT 1,
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
                     )
                 `);
+            } else {
+                await ensureShiftTemplatesColumns(true);
             }
             const [existingTemplates] = await db.query('SELECT COUNT(*) as cnt FROM shift_templates');
             if ((existingTemplates[0]?.cnt || 0) === 0) {
@@ -550,6 +573,7 @@ async function autoMigrate() {
                 ['rate_official', '18000'],
                 ['rate_manager', '22000'],
                 ['probation_target_shifts', '7'],
+                ['shift_open_prep_minutes', '15'],
                 ['shift_grace_minutes', '15'],
                 ['shift_early_window_minutes', '60'],
                 ['cup_small_keywords', '700'],
@@ -647,6 +671,7 @@ async function autoMigrate() {
 }
 
 autoMigrate.ensureOrdersColumns = ensureOrdersColumns;
+autoMigrate.ensureShiftTemplatesColumns = ensureShiftTemplatesColumns;
 autoMigrate.getMigrationState = getMigrationState;
 
 module.exports = autoMigrate;

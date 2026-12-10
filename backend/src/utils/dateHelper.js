@@ -127,6 +127,124 @@ function classifyCupSize(sizeName, smallKeywordsCsv = '700', largeKeywordsCsv = 
     return 'other';
 }
 
+function parseNonNegInt(val, fallback) {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+// Cộng lùi prepMinutes đầu ca (đếm két/ly + chụp hình) rồi so sánh giờ vào ca chuẩn
+function calculateCheckinLateMinutes({ checkinMs, schedStartMs, prepMinutes = 15 }) {
+    if (!Number.isFinite(checkinMs) || !Number.isFinite(schedStartMs)) {
+        return 0;
+    }
+    const safePrep = Math.max(0, Number(prepMinutes ?? 15) || 0);
+    const creditedStartMs = checkinMs - safePrep * 60000;
+    return creditedStartMs > schedStartMs ? Math.round((creditedStartMs - schedStartMs) / 60000) : 0;
+}
+
+// Tính số phút thực làm, phút tính lương (cộng lùi prepMinutes đầu ca & kẹp trong [schedStart - prep, schedEnd]), cảnh báo sớm/trễ
+function calculateShiftMinutes({ checkinMs, checkoutMs, schedStartMs = null, schedEndMs = null, prepMinutes = 15, graceMinutes = 15 }) {
+    const safePrep = Math.max(0, Number(prepMinutes ?? 15) || 0);
+    const safeGrace = Math.max(0, Number(graceMinutes ?? 15) || 0);
+    const actualMinutes = Math.max(0, Math.round((checkoutMs - checkinMs) / 60000));
+
+    let payableMinutes = actualMinutes + safePrep;
+    let earlyLeaveMinutes = 0;
+    let overtimeMinutes = 0;
+    let flagEarlyLeave = false;
+    let flagLateCheckoutOt = false;
+
+    if (Number.isFinite(schedStartMs) && Number.isFinite(schedEndMs)) {
+        const prepMs = safePrep * 60000;
+        const earliestPaidStartMs = schedStartMs - prepMs;
+        const creditedCheckinMs = checkinMs - prepMs;
+
+        if (checkinMs >= schedEndMs || checkoutMs <= earliestPaidStartMs) {
+            payableMinutes = 0;
+        } else {
+            const effStart = Math.max(creditedCheckinMs, earliestPaidStartMs);
+            const effEnd = Math.min(checkoutMs, schedEndMs);
+            payableMinutes = Math.max(0, Math.round((effEnd - effStart) / 60000));
+        }
+
+        if (checkoutMs < schedEndMs) {
+            earlyLeaveMinutes = Math.round((schedEndMs - checkoutMs) / 60000);
+            flagEarlyLeave = earlyLeaveMinutes > safeGrace;
+        } else if (checkoutMs > schedEndMs) {
+            overtimeMinutes = Math.round((checkoutMs - schedEndMs) / 60000);
+            flagLateCheckoutOt = overtimeMinutes > safeGrace;
+        }
+    }
+
+    return {
+        actualMinutes,
+        payableMinutes,
+        earlyLeaveMinutes,
+        overtimeMinutes,
+        flagEarlyLeave,
+        flagLateCheckoutOt
+    };
+}
+
+function normalizeHHMM(val) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(val || '').trim());
+    if (!m) return '';
+    const hh = parseInt(m[1], 10);
+    const mm = parseInt(m[2], 10);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return '';
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function parseBranchShiftTimes(raw) {
+    if (!raw) return {};
+    let obj = raw;
+    if (typeof raw === 'string') {
+        try {
+            obj = JSON.parse(raw);
+        } catch (e) {
+            return {};
+        }
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+        if (!/^\d+$/.test(String(k)) || Number(k) <= 0 || !v || typeof v !== 'object') continue;
+        const start_time = normalizeHHMM(v.start_time);
+        const end_time = normalizeHHMM(v.end_time);
+        if (start_time && end_time) {
+            out[String(parseInt(k, 10))] = { start_time, end_time };
+        }
+    }
+    return out;
+}
+
+function resolveShiftTime(tpl, branchId) {
+    const defStart = normalizeHHMM(tpl?.start_time) || String(tpl?.start_time || '09:00');
+    const defEnd = normalizeHHMM(tpl?.end_time) || String(tpl?.end_time || '14:30');
+    if (branchId !== null && branchId !== undefined && branchId !== '') {
+        const key = String(parseInt(branchId, 10));
+        const map = tpl?.branch_times && typeof tpl.branch_times === 'object'
+            ? parseBranchShiftTimes(tpl.branch_times)
+            : parseBranchShiftTimes(tpl?.branch_times_json);
+        if (map[key]) {
+            return {
+                start_time: map[key].start_time,
+                end_time: map[key].end_time
+            };
+        }
+    }
+    return { start_time: defStart, end_time: defEnd };
+}
+
+function attachBranchTimes(tpl) {
+    if (!tpl) return tpl;
+    return {
+        ...tpl,
+        branch_times: parseBranchShiftTimes(tpl.branch_times || tpl.branch_times_json)
+    };
+}
+
 module.exports = {
     getVietnamNow,
     getVietnamDateStr,
@@ -140,5 +258,11 @@ module.exports = {
     parseVNDateTimeToMs,
     formatDateVN,
     haversineMeters,
-    classifyCupSize
+    classifyCupSize,
+    parseNonNegInt,
+    calculateCheckinLateMinutes,
+    calculateShiftMinutes,
+    parseBranchShiftTimes,
+    resolveShiftTime,
+    attachBranchTimes
 };

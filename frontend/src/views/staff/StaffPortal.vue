@@ -271,7 +271,9 @@
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Khung ca làm việc *</label>
                 <select v-model="openForm.shift_template_id" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm">
-                  <option v-for="t in todayData.shift_templates" :key="t.id" :value="t.id">{{ t.name }} ({{ t.start_time }}–{{ t.end_time }})</option>
+                  <option v-for="t in todayData.shift_templates" :key="t.id" :value="t.id">
+                    {{ t.name }} ({{ getShiftTimeForBranch(t, openForm.branch_id).start_time }}–{{ getShiftTimeForBranch(t, openForm.branch_id).end_time }})
+                  </option>
                 </select>
               </div>
             </div>
@@ -429,7 +431,12 @@
                 <tr v-for="tpl in availData.shift_templates" :key="tpl.id">
                   <td class="p-2.5 bg-surface font-bold">
                     <div>{{ tpl.name }}</div>
-                    <div class="text-[11px] text-gray-400">{{ tpl.start_time }}–{{ tpl.end_time }}</div>
+                    <div v-if="availData.branches.some(b => getShiftTimeForBranch(tpl, b.id).is_override)" class="mt-0.5 space-y-0.5">
+                      <div v-for="b in availData.branches" :key="b.id" class="text-[10px] font-semibold text-brand-700">
+                        {{ b.code }}: {{ getShiftTimeForBranch(tpl, b.id).start_time }}–{{ getShiftTimeForBranch(tpl, b.id).end_time }}
+                      </div>
+                    </div>
+                    <div v-else class="text-[11px] text-gray-400">{{ tpl.start_time }}–{{ tpl.end_time }}</div>
                   </td>
                   <td v-for="d in availData.week_dates" :key="d" class="p-1.5 border-l border-gray-200 text-center">
                     <button
@@ -504,7 +511,9 @@
                   <tr v-for="tpl in pubSchedule.shift_templates" :key="tpl.id">
                     <td class="p-2 bg-surface font-bold">
                       <div>{{ tpl.name }}</div>
-                      <div class="text-[10px] text-gray-400">{{ tpl.start_time }}–{{ tpl.end_time }}</div>
+                      <div class="text-[10px] text-gray-400">
+                        {{ getShiftTimeForBranch(tpl, br.id).start_time }}–{{ getShiftTimeForBranch(tpl, br.id).end_time }}
+                      </div>
                     </td>
                     <td v-for="d in pubSchedule.week_dates" :key="d" class="p-1.5 border-l border-gray-200 text-center">
                       <div
@@ -636,7 +645,8 @@ import {
   formatMinutesHM,
   formatPrice,
   copyTextToClipboard,
-  showToast
+  showToast,
+  getShiftTimeForBranch
 } from '../../utils/helpers'
 import { staffUser, clearStaffSession, staffFetch } from '../../utils/auth'
 import { setPosBranch } from '../../utils/branchStore'

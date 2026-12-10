@@ -6,10 +6,32 @@ const {
     parseVNDateTimeToMs,
     haversineMeters,
     classifyCupSize,
-    formatDateVN
+    formatDateVN,
+    parseNonNegInt,
+    calculateCheckinLateMinutes,
+    calculateShiftMinutes,
+    resolveShiftTime,
+    attachBranchTimes
 } = require('../utils/dateHelper');
 const { getRawSettings } = require('./settingsController');
 const { sendShiftTelegramNotification } = require('../utils/telegramNotifier');
+
+function applyResolvedShiftTime(row) {
+    if (!row) return row;
+    const resolved = resolveShiftTime(
+        {
+            start_time: row.start_time,
+            end_time: row.end_time,
+            branch_times_json: row.branch_times_json
+        },
+        row.branch_id
+    );
+    return {
+        ...row,
+        start_time: resolved.start_time,
+        end_time: resolved.end_time
+    };
+}
 
 function parseChecklist(rawList) {
     if (!Array.isArray(rawList)) return [];
@@ -145,7 +167,7 @@ exports.getMyToday = async (req, res) => {
                 SELECT s.id, DATE_FORMAT(s.work_date, '%Y-%m-%d') as work_date,
                        s.branch_id, s.shift_template_id, s.note,
                        b.code as branch_code, b.name as branch_name,
-                       st.name as shift_name, st.start_time, st.end_time
+                       st.name as shift_name, st.start_time, st.end_time, st.branch_times_json
                 FROM shift_schedules s
                 JOIN branches b ON s.branch_id = b.id
                 JOIN shift_templates st ON s.shift_template_id = st.id
@@ -157,7 +179,7 @@ exports.getMyToday = async (req, res) => {
                        DATE_FORMAT(sa.checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at,
                        DATE_FORMAT(sa.checkout_at, '%Y-%m-%d %H:%i:%s') as checkout_at,
                        b.code as branch_code, b.name as branch_name,
-                       st.name as shift_name, st.start_time, st.end_time,
+                       st.name as shift_name, st.start_time, st.end_time, st.branch_times_json,
                        e.full_name as employee_name
                 FROM shift_attendances sa
                 LEFT JOIN branches b ON sa.branch_id = b.id
@@ -171,7 +193,7 @@ exports.getMyToday = async (req, res) => {
                        DATE_FORMAT(sa.checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at,
                        DATE_FORMAT(sa.checkout_at, '%Y-%m-%d %H:%i:%s') as checkout_at,
                        b.code as branch_code, b.name as branch_name,
-                       st.name as shift_name, st.start_time, st.end_time,
+                       st.name as shift_name, st.start_time, st.end_time, st.branch_times_json,
                        e.full_name as employee_name
                 FROM shift_attendances sa
                 LEFT JOIN branches b ON sa.branch_id = b.id
@@ -188,7 +210,7 @@ exports.getMyToday = async (req, res) => {
             `, [todayStr, empId])
         ]);
 
-        const activeOpen = openAttendances[0] ? sanitizeAttendanceForStaff(openAttendances[0]) : null;
+        const activeOpen = openAttendances[0] ? sanitizeAttendanceForStaff(applyResolvedShiftTime(openAttendances[0])) : null;
         let openShiftExpenses = [];
         if (activeOpen) {
             const [expRows] = await db.query(
@@ -204,12 +226,12 @@ exports.getMyToday = async (req, res) => {
             server_datetime: getVietnamDateTimeStr(),
             employee: req.employee,
             branches,
-            shift_templates: shiftTemplates,
+            shift_templates: shiftTemplates.map(attachBranchTimes),
             checklist_items: checklistItems,
-            today_schedules: todaySchedules,
+            today_schedules: todaySchedules.map(applyResolvedShiftTime),
             active_open_shift: activeOpen,
             active_open_expenses: openShiftExpenses,
-            recent_attendances: recentAttendances.map(sanitizeAttendanceForStaff),
+            recent_attendances: recentAttendances.map(r => sanitizeAttendanceForStaff(applyResolvedShiftTime(r))),
             other_open_shifts_today: todayOpenOthers
         });
     } catch (err) {
@@ -329,15 +351,19 @@ exports.checkIn = async (req, res) => {
         let lateMinutes = 0;
 
         if (tpl) {
-            scheduledStartStr = `${todayStr} ${tpl.start_time}:00`;
-            const endDateStr = tpl.end_time <= tpl.start_time ? addDays(todayStr, 1) : todayStr;
-            scheduledEndStr = `${endDateStr} ${tpl.end_time}:00`;
+            const resolvedTime = resolveShiftTime(tpl, validBranchId);
+            scheduledStartStr = `${todayStr} ${resolvedTime.start_time}:00`;
+            const endDateStr = resolvedTime.end_time <= resolvedTime.start_time ? addDays(todayStr, 1) : todayStr;
+            scheduledEndStr = `${endDateStr} ${resolvedTime.end_time}:00`;
 
             const startMs = parseVNDateTimeToMs(scheduledStartStr);
-            if (nowMs > startMs) {
-                lateMinutes = Math.round((nowMs - startMs) / 60000);
-                if (lateMinutes > 0) flags.push('late_checkin');
-            }
+            const prepMinutes = parseNonNegInt(settings.shift_open_prep_minutes, 15);
+            lateMinutes = calculateCheckinLateMinutes({
+                checkinMs: nowMs,
+                schedStartMs: startMs,
+                prepMinutes
+            });
+            if (lateMinutes > 0) flags.push('late_checkin');
         }
 
         // Checklist
@@ -423,7 +449,7 @@ exports.checkIn = async (req, res) => {
             `SELECT sa.*, DATE_FORMAT(sa.work_date, '%Y-%m-%d') as work_date,
                     DATE_FORMAT(sa.checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at,
                     b.code as branch_code, b.name as branch_name,
-                    st.name as shift_name, st.start_time, st.end_time,
+                    st.name as shift_name, st.start_time, st.end_time, st.branch_times_json,
                     e.full_name as employee_name
              FROM shift_attendances sa
              LEFT JOIN branches b ON sa.branch_id = b.id
@@ -432,7 +458,7 @@ exports.checkIn = async (req, res) => {
              WHERE sa.id = ? LIMIT 1`,
             [insertRes.insertId]
         );
-        const created = createdRows[0];
+        const created = applyResolvedShiftTime(createdRows[0]);
 
         // Gửi thông báo Telegram (bất đồng bộ không chặn response)
         sendShiftTelegramNotification({
@@ -595,33 +621,29 @@ exports.checkOut = async (req, res) => {
             flags.add('low_stock_alert');
         }
 
-        // Tính phút làm việc & kẹp giờ theo khung ca
-        const graceMinutes = Math.max(0, parseInt(settings.shift_grace_minutes, 10) || 15);
-        const actualMinutes = Math.max(0, Math.round((checkoutMs - checkinMs) / 60000));
-        let payableMinutes = actualMinutes;
-        let earlyLeaveMinutes = 0;
-        let overtimeMinutes = 0;
+        // Tính phút làm việc (cộng lùi phút chuẩn bị đầu ca & kẹp giờ theo khung ca)
+        const prepMinutes = parseNonNegInt(settings.shift_open_prep_minutes, 15);
+        const graceMinutes = parseNonNegInt(settings.shift_grace_minutes, 15);
+        const schedStartMs = shift.scheduled_start_str ? parseVNDateTimeToMs(shift.scheduled_start_str) : null;
+        const schedEndMs = shift.scheduled_end_str ? parseVNDateTimeToMs(shift.scheduled_end_str) : null;
+        const {
+            actualMinutes,
+            payableMinutes,
+            earlyLeaveMinutes,
+            overtimeMinutes,
+            flagEarlyLeave,
+            flagLateCheckoutOt
+        } = calculateShiftMinutes({
+            checkinMs,
+            checkoutMs,
+            schedStartMs,
+            schedEndMs,
+            prepMinutes,
+            graceMinutes
+        });
 
-        if (shift.scheduled_start_str && shift.scheduled_end_str) {
-            const schedStartMs = parseVNDateTimeToMs(shift.scheduled_start_str);
-            const schedEndMs = parseVNDateTimeToMs(shift.scheduled_end_str);
-
-            const effStart = Math.max(checkinMs, schedStartMs);
-            const effEnd = Math.min(checkoutMs, schedEndMs);
-            payableMinutes = Math.max(0, Math.round((effEnd - effStart) / 60000));
-
-            if (checkoutMs < schedEndMs) {
-                earlyLeaveMinutes = Math.round((schedEndMs - checkoutMs) / 60000);
-                if (earlyLeaveMinutes > graceMinutes) {
-                    flags.add('early_leave');
-                }
-            } else if (checkoutMs > schedEndMs) {
-                overtimeMinutes = Math.round((checkoutMs - schedEndMs) / 60000);
-                if (overtimeMinutes > graceMinutes) {
-                    flags.add('late_checkout_ot');
-                }
-            }
-        }
+        if (flagEarlyLeave) flags.add('early_leave');
+        if (flagLateCheckoutOt) flags.add('late_checkout_ot');
 
         const hourlyRate = parseFloat(shift.hourly_rate_snapshot) || 17000;
         const calculatedPay = Math.round((payableMinutes / 60) * hourlyRate);
@@ -762,7 +784,7 @@ exports.checkOut = async (req, res) => {
                     DATE_FORMAT(sa.checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at,
                     DATE_FORMAT(sa.checkout_at, '%Y-%m-%d %H:%i:%s') as checkout_at,
                     b.code as branch_code, b.name as branch_name,
-                    st.name as shift_name, st.start_time, st.end_time,
+                    st.name as shift_name, st.start_time, st.end_time, st.branch_times_json,
                     e.full_name as employee_name
              FROM shift_attendances sa
              LEFT JOIN branches b ON sa.branch_id = b.id
@@ -771,7 +793,7 @@ exports.checkOut = async (req, res) => {
              WHERE sa.id = ? LIMIT 1`,
             [id]
         );
-        const updated = updatedRows[0];
+        const updated = applyResolvedShiftTime(updatedRows[0]);
 
         sendShiftTelegramNotification({
             type: 'checkout',
@@ -783,7 +805,9 @@ exports.checkOut = async (req, res) => {
 
         res.json({
             attendance: sanitizeAttendanceForStaff(updated),
-            message: `Kết ca thành công! Ghi nhận ${payableMinutes} phút làm việc.`
+            message: prepMinutes > 0 && payableMinutes > 0
+                ? `Kết ca thành công! Ghi nhận ${payableMinutes} phút tính lương (đã cộng +${prepMinutes}p đầu ca).`
+                : `Kết ca thành công! Ghi nhận ${payableMinutes} phút làm việc.`
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -809,7 +833,7 @@ exports.getAdminList = async (req, res) => {
                    DATE_FORMAT(sa.reviewed_at, '%Y-%m-%d %H:%i:%s') as reviewed_at,
                    b.code as branch_code, b.name as branch_name,
                    e.full_name as employee_name, e.phone as employee_phone,
-                   st.name as shift_name, st.start_time, st.end_time
+                   st.name as shift_name, st.start_time, st.end_time, st.branch_times_json
             FROM shift_attendances sa
             LEFT JOIN branches b ON sa.branch_id = b.id
             LEFT JOIN employees e ON sa.employee_id = e.id
@@ -849,23 +873,26 @@ exports.getAdminList = async (req, res) => {
             }
         }
 
-        const formatted = rows.map(r => ({
-            ...r,
-            hourly_rate_snapshot: parseFloat(r.hourly_rate_snapshot) || 0,
-            calculated_pay: parseFloat(r.calculated_pay) || 0,
-            open_cash: parseFloat(r.open_cash) || 0,
-            close_cash: r.close_cash !== null ? parseFloat(r.close_cash) : null,
-            expected_close_cash: r.expected_close_cash !== null ? parseFloat(r.expected_close_cash) : null,
-            cash_diff: r.cash_diff !== null ? parseFloat(r.cash_diff) : null,
-            pos_cash_sales: parseFloat(r.pos_cash_sales) || 0,
-            pos_transfer_sales: parseFloat(r.pos_transfer_sales) || 0,
-            shift_expenses_total: parseFloat(r.shift_expenses_total) || 0,
-            handover_cash_diff: r.handover_cash_diff !== null ? parseFloat(r.handover_cash_diff) : null,
-            open_checklist: parseJsonSafe(r.open_checklist_json),
-            close_checklist: parseJsonSafe(r.close_checklist_json),
-            flags: parseJsonSafe(r.flags_json),
-            expenses: expByAtt[r.id] || []
-        }));
+        const formatted = rows.map(r => {
+            const resolvedRow = applyResolvedShiftTime(r);
+            return {
+                ...resolvedRow,
+                hourly_rate_snapshot: parseFloat(resolvedRow.hourly_rate_snapshot) || 0,
+                calculated_pay: parseFloat(resolvedRow.calculated_pay) || 0,
+                open_cash: parseFloat(resolvedRow.open_cash) || 0,
+                close_cash: resolvedRow.close_cash !== null ? parseFloat(resolvedRow.close_cash) : null,
+                expected_close_cash: resolvedRow.expected_close_cash !== null ? parseFloat(resolvedRow.expected_close_cash) : null,
+                cash_diff: resolvedRow.cash_diff !== null ? parseFloat(resolvedRow.cash_diff) : null,
+                pos_cash_sales: parseFloat(resolvedRow.pos_cash_sales) || 0,
+                pos_transfer_sales: parseFloat(resolvedRow.pos_transfer_sales) || 0,
+                shift_expenses_total: parseFloat(resolvedRow.shift_expenses_total) || 0,
+                handover_cash_diff: resolvedRow.handover_cash_diff !== null ? parseFloat(resolvedRow.handover_cash_diff) : null,
+                open_checklist: parseJsonSafe(resolvedRow.open_checklist_json),
+                close_checklist: parseJsonSafe(resolvedRow.close_checklist_json),
+                flags: parseJsonSafe(resolvedRow.flags_json),
+                expenses: expByAtt[resolvedRow.id] || []
+            };
+        });
 
         res.json(formatted);
     } catch (err) {

@@ -1,4 +1,4 @@
-import { formatDateVN, formatMinutesHM, formatPrice, getWeekDatesStr } from './helpers'
+import { formatDateVN, formatMinutesHM, formatPrice, getWeekDatesStr, getShiftTimeForBranch } from './helpers'
 
 function triggerCanvasDownload(canvas, filename) {
   canvas.toBlob((blob) => {
@@ -106,12 +106,13 @@ export function downloadSchedulePng({ weekStart, branches, shiftTemplates, sched
       drawRoundedRect(ctx, padding, y, width - padding * 2, rowH, 0, bg, '#E2E8F0')
 
       // Shift label cell
+      const bt = getShiftTimeForBranch(tpl, br.id)
       ctx.fillStyle = '#31442C'
       ctx.font = 'bold 15px Quicksand, Arial, sans-serif'
       ctx.fillText(tpl.name, padding + 14, y + 34)
       ctx.fillStyle = '#64748B'
       ctx.font = '600 13px Quicksand, Arial, sans-serif'
-      ctx.fillText(`${tpl.start_time} – ${tpl.end_time}`, padding + 14, y + 56)
+      ctx.fillText(`${bt.start_time} – ${bt.end_time}`, padding + 14, y + 56)
 
       weekDates.forEach((d, cIdx) => {
         const x = padding + colShiftW + cIdx * colDayW

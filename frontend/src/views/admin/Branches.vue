@@ -96,7 +96,21 @@
               <span class="font-extrabold text-sm text-textmain">{{ tpl.name }}</span>
             </div>
             <div class="text-xs font-bold text-gray-500 mt-1">
-              {{ tpl.start_time }} – {{ tpl.end_time }} · Mặc định {{ tpl.default_required_staff }} NV/ca
+              Mặc định: {{ tpl.start_time }} – {{ tpl.end_time }} · {{ tpl.default_required_staff }} NV/ca
+            </div>
+            <div v-if="branchList.some(b => getShiftTimeForBranch(tpl, b.id).is_override)" class="flex flex-wrap gap-1.5 mt-1.5">
+              <span
+                v-for="b in branchList.filter(br => br.is_active)"
+                :key="'st-' + tpl.id + '-' + b.id"
+                :class="[
+                  'px-2 py-0.5 rounded-lg text-[11px] font-extrabold border',
+                  getShiftTimeForBranch(tpl, b.id).is_override
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-white text-gray-600 border-gray-200'
+                ]"
+              >
+                {{ b.code }}: {{ getShiftTimeForBranch(tpl, b.id).start_time }}–{{ getShiftTimeForBranch(tpl, b.id).end_time }}
+              </span>
             </div>
           </div>
           <div class="flex gap-1.5 shrink-0">
@@ -128,13 +142,17 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-bold text-gray-500 mb-1">Số buổi thử việc cần đạt</label>
             <input v-model.number="settingsForm.probation_target_shifts" type="number" min="1" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-500 mb-1">Thời gian dọn quán cho phép (phút)</label>
+            <label class="block text-xs font-bold text-gray-500 mb-1">Cộng đầu ca đếm két/ly (phút)</label>
+            <input v-model.number="settingsForm.shift_open_prep_minutes" type="number" min="0" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-500 mb-1">Ngưỡng cảnh báo về sớm/OT (phút)</label>
             <input v-model.number="settingsForm.shift_grace_minutes" type="number" min="0" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm" />
           </div>
         </div>
@@ -220,6 +238,91 @@
             Cập nhật mật khẩu
           </button>
         </div>
+
+        <!-- Dọn dữ liệu test theo ngày -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-red-200 space-y-3.5">
+          <div>
+            <h3 class="text-base font-extrabold text-red-700">🧹 Dọn Dữ Liệu Test Theo Ngày</h3>
+            <p class="text-xs text-gray-500 font-medium mt-0.5">
+              Xóa hóa đơn, chấm công, thu chi và lịch thử nghiệm; giữ nguyên nhân viên và cấu hình quán.
+            </p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+            ✓ Giữ nguyên 100%: Danh sách Nhân viên, Chi nhánh, Khung ca, Thực đơn / BOM / Nguyên liệu và toàn bộ hóa đơn các ngày trước.
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">Ngày cần xóa</label>
+              <input v-model="cleanupForm.target_date" type="date" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">Đăng ký lịch rảnh</label>
+              <select v-model="cleanupForm.availability_scope" class="w-full px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold">
+                <option value="all">Xóa tất cả lịch rảnh test</option>
+                <option value="today">Chỉ gửi trong ngày chọn</option>
+                <option value="none">Giữ nguyên</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">Lịch phân ca</label>
+              <select v-model="cleanupForm.schedule_scope" class="w-full px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold">
+                <option value="all">Xóa tất cả lịch phân ca test</option>
+                <option value="today">Chỉ lịch ngày chọn</option>
+                <option value="none">Giữ nguyên</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-gray-700 bg-gray-50 p-3 rounded-2xl border border-gray-200/80">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="cleanupForm.delete_orders" />
+              <span>Hóa đơn bán hàng ngày chọn</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="cleanupForm.delete_attendances" />
+              <span>Chấm công & báo cáo ca ngày chọn</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="cleanupForm.delete_cash_and_expenses" />
+              <span>Thu chi & két tiền ngày chọn</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" v-model="cleanupForm.delete_payroll" />
+              <span>Thưởng/phạt & phiếu chi lương ngày chọn</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              v-model="cleanupForm.password"
+              type="password"
+              placeholder="Mật khẩu Chủ quán..."
+              class="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold"
+            />
+            <input
+              v-model="cleanupForm.confirm_text"
+              type="text"
+              placeholder="Nhập chữ XOA để xác nhận..."
+              class="px-3.5 py-2 bg-red-50/50 border border-red-200 rounded-xl text-sm font-black uppercase"
+            />
+          </div>
+
+          <button
+            @click="runCleanupTestData"
+            :disabled="isCleaningUp"
+            class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-sm disabled:opacity-60"
+          >
+            {{ isCleaningUp ? 'Đang dọn dữ liệu test...' : '🧹 Xóa Dữ Liệu Test Đã Chọn' }}
+          </button>
+
+          <div v-if="cleanupResult" class="p-3 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-700">
+            Đã xóa: {{ cleanupResult.orders }} đơn hàng, {{ cleanupResult.attendances }} ca chấm công,
+            {{ cleanupResult.availability }} đăng ký rảnh, {{ cleanupResult.schedules }} lịch phân ca,
+            {{ cleanupResult.expenses }} khoản chi, {{ cleanupResult.daily_cash }} két ngày.
+          </div>
+        </div>
       </div>
     </div>
 
@@ -304,7 +407,7 @@
 
     <!-- Modal Khung Ca -->
     <div v-if="showShiftModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-      <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="bg-white rounded-3xl w-full max-w-lg max-h-[92dvh] overflow-y-auto p-6 shadow-2xl space-y-4">
         <h3 class="font-extrabold text-lg text-textmain">{{ shiftForm.id ? 'Sửa Khung Ca' : 'Thêm Khung Ca Mới' }}</h3>
         <div class="grid grid-cols-3 gap-3">
           <div>
@@ -318,11 +421,11 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-gray-500 mb-1">Giờ bắt đầu *</label>
+            <label class="block text-xs font-bold text-gray-500 mb-1">Giờ bắt đầu mặc định *</label>
             <input v-model="shiftForm.start_time" type="time" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-500 mb-1">Giờ kết thúc *</label>
+            <label class="block text-xs font-bold text-gray-500 mb-1">Giờ kết thúc mặc định *</label>
             <input v-model="shiftForm.end_time" type="time" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold" />
           </div>
         </div>
@@ -336,6 +439,35 @@
             <input v-model.number="shiftForm.sort_order" type="number" min="1" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold" />
           </div>
         </div>
+
+        <!-- Giờ riêng theo từng chi nhánh -->
+        <div class="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2.5">
+          <div>
+            <div class="text-xs font-extrabold text-indigo-900">🏪 Giờ riêng theo từng chi nhánh (Không bắt buộc)</div>
+            <p class="text-[11px] text-indigo-700/80 font-medium">Để trống nếu chi nhánh chạy theo khung giờ mặc định ở trên.</p>
+          </div>
+          <div
+            v-for="br in branchList"
+            :key="'bt-' + br.id"
+            class="p-2.5 rounded-xl bg-white border border-indigo-100 space-y-1.5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-textmain">{{ br.code }} — {{ br.name }}</span>
+              <button
+                type="button"
+                @click="clearBranchShiftTime(br.id)"
+                class="text-[11px] font-bold text-gray-500 hover:text-red-600"
+              >
+                Dùng mặc định
+              </button>
+            </div>
+            <div v-if="shiftForm.branch_times && shiftForm.branch_times[br.id]" class="grid grid-cols-2 gap-2">
+              <input v-model="shiftForm.branch_times[br.id].start_time" type="time" class="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold" />
+              <input v-model="shiftForm.branch_times[br.id].end_time" type="time" class="px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+
         <div class="flex justify-end gap-2 pt-2">
           <button @click="showShiftModal = false" class="px-4 py-2 rounded-xl bg-gray-100 font-bold text-sm text-gray-600">Hủy</button>
           <button @click="saveShift" class="px-5 py-2 rounded-xl bg-brand-500 text-white font-extrabold text-sm">Lưu Khung Ca</button>
@@ -347,7 +479,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { showToast, VIETQR_BANKS } from '../../utils/helpers'
+import { showToast, VIETQR_BANKS, getShiftTimeForBranch, getTodayVN } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { loadBranches } from '../../utils/branchStore'
 
@@ -361,6 +493,7 @@ const settingsForm = ref({
   rate_official: 18000,
   rate_manager: 22000,
   probation_target_shifts: 7,
+  shift_open_prep_minutes: 15,
   shift_grace_minutes: 15,
   cup_small_keywords: '700',
   cup_large_keywords: '1000',
@@ -369,6 +502,19 @@ const settingsForm = ref({
 })
 
 const pwForm = ref({ current_password: '', new_password: '' })
+const cleanupForm = ref({
+  target_date: getTodayVN(),
+  delete_orders: true,
+  delete_attendances: true,
+  delete_cash_and_expenses: true,
+  delete_payroll: true,
+  availability_scope: 'all',
+  schedule_scope: 'all',
+  password: '',
+  confirm_text: ''
+})
+const isCleaningUp = ref(false)
+const cleanupResult = ref(null)
 const isSavingSettings = ref(false)
 const isTestingTg = ref(false)
 
@@ -393,7 +539,8 @@ const fetchAll = async () => {
       rate_official: Number(s.rate_official) || 18000,
       rate_manager: Number(s.rate_manager) || 22000,
       probation_target_shifts: Number(s.probation_target_shifts) || 7,
-      shift_grace_minutes: Number(s.shift_grace_minutes) || 15,
+      shift_open_prep_minutes: s.shift_open_prep_minutes !== undefined && s.shift_open_prep_minutes !== '' ? Number(s.shift_open_prep_minutes) : 15,
+      shift_grace_minutes: s.shift_grace_minutes !== undefined && s.shift_grace_minutes !== '' ? Number(s.shift_grace_minutes) : 15,
       cup_small_keywords: s.cup_small_keywords || '700',
       cup_large_keywords: s.cup_large_keywords || '1000',
       telegram_bot_token: s.telegram_bot_token || '',
@@ -468,19 +615,56 @@ const saveBranch = async () => {
 }
 
 const openShiftModal = (tpl = null) => {
+  const existingMap = tpl?.branch_times || {}
+  const branchTimesDraft = {}
+  for (const br of branchList.value) {
+    const cur = existingMap[String(br.id)] || existingMap[br.id] || {}
+    branchTimesDraft[br.id] = {
+      start_time: cur.start_time || '',
+      end_time: cur.end_time || ''
+    }
+  }
   shiftForm.value = tpl
-    ? { ...tpl, is_active: Number(tpl.is_active) !== 0 }
-    : { id: null, code: '', name: '', start_time: '09:00', end_time: '14:30', default_required_staff: 1, sort_order: shiftList.value.length + 1, is_active: true }
+    ? { ...tpl, is_active: Number(tpl.is_active) !== 0, branch_times: branchTimesDraft }
+    : {
+        id: null,
+        code: '',
+        name: '',
+        start_time: '09:00',
+        end_time: '14:30',
+        default_required_staff: 1,
+        sort_order: shiftList.value.length + 1,
+        is_active: true,
+        branch_times: branchTimesDraft
+      }
   showShiftModal.value = true
 }
 
+const clearBranchShiftTime = (branchId) => {
+  if (!shiftForm.value.branch_times) shiftForm.value.branch_times = {}
+  shiftForm.value.branch_times[branchId] = { start_time: '', end_time: '' }
+}
+
 const saveShift = async () => {
+  const cleanBranchTimes = {}
+  for (const [brId, bt] of Object.entries(shiftForm.value.branch_times || {})) {
+    const st = String(bt?.start_time || '').trim()
+    const en = String(bt?.end_time || '').trim()
+    if ((st && !en) || (!st && en)) {
+      showToast('Vui lòng nhập đủ giờ bắt đầu & kết thúc cho chi nhánh hoặc bấm "Dùng mặc định"', 'warning')
+      return
+    }
+    if (st && en) {
+      cleanBranchTimes[brId] = { start_time: st, end_time: en }
+    }
+  }
+
   const url = shiftForm.value.id ? `/branches/shift-templates/${shiftForm.value.id}` : '/branches/shift-templates'
   const method = shiftForm.value.id ? 'PUT' : 'POST'
   const res = await adminFetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(shiftForm.value)
+    body: JSON.stringify({ ...shiftForm.value, branch_times: cleanBranchTimes })
   })
   const data = await res.json()
   if (res.ok) {
@@ -573,6 +757,36 @@ const changeAdminPassword = async () => {
     pwForm.value = { current_password: '', new_password: '' }
   } else {
     showToast(data.error || 'Đổi mật khẩu thất bại', 'error')
+  }
+}
+
+const runCleanupTestData = async () => {
+  if (!cleanupForm.value.password) {
+    showToast('Vui lòng nhập mật khẩu Chủ quán', 'warning')
+    return
+  }
+  if (String(cleanupForm.value.confirm_text || '').trim().toUpperCase() !== 'XOA') {
+    showToast('Vui lòng nhập chính xác chữ XOA để xác nhận', 'warning')
+    return
+  }
+  isCleaningUp.value = true
+  try {
+    const res = await adminFetch('/settings/cleanup-test-data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cleanupForm.value)
+    })
+    const data = await res.json()
+    if (res.ok) {
+      cleanupResult.value = data.deleted
+      cleanupForm.value.password = ''
+      cleanupForm.value.confirm_text = ''
+      showToast(data.message || 'Đã dọn dữ liệu test thành công!', 'success', 4500)
+    } else {
+      showToast(data.error || 'Dọn dữ liệu thất bại', 'error', 4000)
+    }
+  } finally {
+    isCleaningUp.value = false
   }
 }
 </script>

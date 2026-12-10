@@ -1,5 +1,5 @@
 const db = require('../config/db');
-const { getVietnamDateStr, getWeekStartMonday, getWeekDates, formatDateVN } = require('../utils/dateHelper');
+const { getVietnamDateStr, getWeekStartMonday, getWeekDates, formatDateVN, resolveShiftTime, attachBranchTimes } = require('../utils/dateHelper');
 const { generateFairSchedule } = require('../utils/autoScheduler');
 const { STYLES, buildXlsxWorkbook } = require('../utils/excelBuilder');
 
@@ -79,16 +79,23 @@ async function buildWeekPayload(weekStartInput) {
         };
     });
 
-    const is_published = scheduleRows.length > 0 && scheduleRows.every(s => Number(s.is_published) === 1);
+    const formattedTemplates = shiftTemplates.map(attachBranchTimes);
+    const tplById = new Map(formattedTemplates.map(t => [Number(t.id), t]));
+    const formattedSchedules = scheduleRows.map(s => {
+        const bt = resolveShiftTime(tplById.get(Number(s.shift_template_id)) || s, s.branch_id);
+        return { ...s, start_time: bt.start_time, end_time: bt.end_time };
+    });
+
+    const is_published = formattedSchedules.length > 0 && formattedSchedules.every(s => Number(s.is_published) === 1);
 
     return {
         week_start: weekStart,
         week_dates: weekDates,
         branches,
-        shift_templates: shiftTemplates,
+        shift_templates: formattedTemplates,
         employees,
         availability: availRows,
-        schedules: scheduleRows,
+        schedules: formattedSchedules,
         fairness_stats,
         is_published
     };
@@ -306,7 +313,8 @@ exports.exportWeekExcel = async (req, res) => {
             });
 
             for (const tpl of data.shift_templates) {
-                const rowCells = [{ v: `${tpl.name}\n(${tpl.start_time}-${tpl.end_time})`, s: STYLES.TEXT_WRAP }];
+                const bt = resolveShiftTime(tpl, branch.id);
+                const rowCells = [{ v: `${tpl.name}\n(${bt.start_time}-${bt.end_time})`, s: STYLES.TEXT_WRAP }];
                 for (const d of data.week_dates) {
                     const matched = data.schedules.filter(
                         s => Number(s.branch_id) === Number(branch.id) &&
@@ -401,7 +409,7 @@ exports.getMyAvailability = async (req, res) => {
             week_start: weekStart,
             week_dates: weekDates,
             branches,
-            shift_templates: shiftTemplates,
+            shift_templates: shiftTemplates.map(attachBranchTimes),
             slots
         });
     } catch (err) {
@@ -490,12 +498,19 @@ exports.getPublishedSchedule = async (req, res) => {
             `, [weekStart])
         ]);
 
+        const formattedTemplates = shiftTemplates.map(attachBranchTimes);
+        const tplById = new Map(formattedTemplates.map(t => [Number(t.id), t]));
+        const formattedSchedules = schedules.map(s => {
+            const bt = resolveShiftTime(tplById.get(Number(s.shift_template_id)) || s, s.branch_id);
+            return { ...s, start_time: bt.start_time, end_time: bt.end_time };
+        });
+
         res.json({
             week_start: weekStart,
             week_dates: weekDates,
             branches,
-            shift_templates: shiftTemplates,
-            schedules,
+            shift_templates: formattedTemplates,
+            schedules: formattedSchedules,
             my_employee_id: req.employee.id
         });
     } catch (err) {

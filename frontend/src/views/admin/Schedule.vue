@@ -154,7 +154,9 @@
             <tr v-for="tpl in weekData.shift_templates" :key="tpl.id">
               <td class="p-3 bg-surface align-top">
                 <div class="font-extrabold text-textmain">{{ tpl.name }}</div>
-                <div class="text-[11px] text-gray-500 font-semibold">{{ tpl.start_time }} – {{ tpl.end_time }}</div>
+                <div class="text-[11px] text-gray-500 font-semibold">
+                  {{ getShiftTimeForBranch(tpl, branch.id).start_time }} – {{ getShiftTimeForBranch(tpl, branch.id).end_time }}
+                </div>
               </td>
               <td
                 v-for="d in weekData.week_dates"
@@ -292,7 +294,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { getTodayVN, getWeekStartVN, addDaysStr, formatDateVN, showToast } from '../../utils/helpers'
+import { getTodayVN, getWeekStartVN, addDaysStr, formatDateVN, showToast, getShiftTimeForBranch } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { downloadSchedulePng } from '../../utils/imageExport'
 

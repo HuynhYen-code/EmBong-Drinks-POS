@@ -1,5 +1,7 @@
 const db = require('../config/db');
 const { getCache, setCache, invalidateCache } = require('../utils/cache');
+const { parseBranchShiftTimes, attachBranchTimes } = require('../utils/dateHelper');
+const { ensureShiftTemplatesColumns } = require('../config/autoMigrate');
 
 exports.getBranches = async (req, res) => {
     try {
@@ -130,29 +132,35 @@ exports.getShiftTemplates = async (req, res) => {
             ? 'SELECT * FROM shift_templates ORDER BY sort_order ASC, id ASC'
             : 'SELECT * FROM shift_templates WHERE is_active = 1 ORDER BY sort_order ASC, id ASC';
         const [rows] = await db.query(sql);
-        setCache(cacheKey, rows, 300000);
-        res.json(rows);
+        const formatted = rows.map(attachBranchTimes);
+        setCache(cacheKey, formatted, 300000);
+        res.json(formatted);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 };
 
 exports.createShiftTemplate = async (req, res) => {
-    const { code, name, start_time, end_time, default_required_staff, sort_order } = req.body || {};
+    const { code, name, start_time, end_time, default_required_staff, sort_order, branch_times } = req.body || {};
     if (!name || !start_time || !end_time) {
         return res.status(400).json({ error: 'Vui lòng nhập tên ca, giờ bắt đầu và giờ kết thúc' });
     }
 
     try {
+        await ensureShiftTemplatesColumns();
+        const cleanBranchTimes = parseBranchShiftTimes(branch_times);
+        const branchTimesJson = Object.keys(cleanBranchTimes).length > 0 ? JSON.stringify(cleanBranchTimes) : null;
+
         const [result] = await db.query(
-            `INSERT INTO shift_templates (code, name, start_time, end_time, default_required_staff, sort_order, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, 1)`,
+            `INSERT INTO shift_templates (code, name, start_time, end_time, default_required_staff, branch_times_json, sort_order, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
             [
                 String(code || name.slice(0, 2)).trim().toUpperCase().slice(0, 20),
                 String(name).trim().slice(0, 80),
                 String(start_time).trim().slice(0, 10),
                 String(end_time).trim().slice(0, 10),
                 Math.max(1, parseInt(default_required_staff, 10) || 1),
+                branchTimesJson,
                 parseInt(sort_order, 10) || 1
             ]
         );
@@ -165,16 +173,20 @@ exports.createShiftTemplate = async (req, res) => {
 
 exports.updateShiftTemplate = async (req, res) => {
     const { id } = req.params;
-    const { code, name, start_time, end_time, default_required_staff, sort_order, is_active } = req.body || {};
+    const { code, name, start_time, end_time, default_required_staff, sort_order, is_active, branch_times } = req.body || {};
     if (!name || !start_time || !end_time) {
         return res.status(400).json({ error: 'Tên ca và khung giờ là bắt buộc' });
     }
 
     try {
+        await ensureShiftTemplatesColumns();
+        const cleanBranchTimes = parseBranchShiftTimes(branch_times);
+        const branchTimesJson = Object.keys(cleanBranchTimes).length > 0 ? JSON.stringify(cleanBranchTimes) : null;
+
         await db.query(
             `UPDATE shift_templates
              SET code = ?, name = ?, start_time = ?, end_time = ?,
-                 default_required_staff = ?, sort_order = ?, is_active = ?
+                 default_required_staff = ?, branch_times_json = ?, sort_order = ?, is_active = ?
              WHERE id = ?`,
             [
                 String(code || name.slice(0, 2)).trim().toUpperCase().slice(0, 20),
@@ -182,6 +194,7 @@ exports.updateShiftTemplate = async (req, res) => {
                 String(start_time).trim().slice(0, 10),
                 String(end_time).trim().slice(0, 10),
                 Math.max(1, parseInt(default_required_staff, 10) || 1),
+                branchTimesJson,
                 parseInt(sort_order, 10) || 1,
                 is_active === 0 || is_active === false ? 0 : 1,
                 id

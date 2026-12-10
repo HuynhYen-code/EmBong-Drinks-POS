@@ -310,3 +310,30 @@ export const DEFAULT_MENU_CATEGORIES = [
   'Trái Cây Tô',
   'Khác'
 ]
+
+export function getShiftTimeForBranch(tpl, branchId) {
+  let map = tpl?.branch_times
+  if (!map && tpl?.branch_times_json) {
+    try {
+      map = typeof tpl.branch_times_json === 'string'
+        ? JSON.parse(tpl.branch_times_json)
+        : tpl.branch_times_json
+    } catch (e) {
+      map = null
+    }
+  }
+  const key = branchId !== null && branchId !== undefined && branchId !== '' ? String(branchId) : ''
+  const custom = key && map && typeof map === 'object' ? map[key] : null
+  if (custom && custom.start_time && custom.end_time) {
+    return {
+      start_time: custom.start_time,
+      end_time: custom.end_time,
+      is_override: true
+    }
+  }
+  return {
+    start_time: tpl?.start_time || '',
+    end_time: tpl?.end_time || '',
+    is_override: false
+  }
+}
