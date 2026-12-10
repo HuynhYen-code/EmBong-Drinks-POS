@@ -238,91 +238,6 @@
             Cập nhật mật khẩu
           </button>
         </div>
-
-        <!-- Dọn dữ liệu test theo ngày -->
-        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-red-200 space-y-3.5">
-          <div>
-            <h3 class="text-base font-extrabold text-red-700">🧹 Dọn Dữ Liệu Test Theo Ngày</h3>
-            <p class="text-xs text-gray-500 font-medium mt-0.5">
-              Xóa hóa đơn, chấm công, thu chi và lịch thử nghiệm; giữ nguyên nhân viên và cấu hình quán.
-            </p>
-          </div>
-
-          <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-            ✓ Giữ nguyên 100%: Danh sách Nhân viên, Chi nhánh, Khung ca, Thực đơn / BOM / Nguyên liệu và toàn bộ hóa đơn các ngày trước.
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div>
-              <label class="block font-bold text-gray-600 mb-1">Ngày cần xóa</label>
-              <input v-model="cleanupForm.target_date" type="date" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold" />
-            </div>
-            <div>
-              <label class="block font-bold text-gray-600 mb-1">Đăng ký lịch rảnh</label>
-              <select v-model="cleanupForm.availability_scope" class="w-full px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold">
-                <option value="all">Xóa tất cả lịch rảnh test</option>
-                <option value="today">Chỉ gửi trong ngày chọn</option>
-                <option value="none">Giữ nguyên</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-gray-600 mb-1">Lịch phân ca</label>
-              <select v-model="cleanupForm.schedule_scope" class="w-full px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold">
-                <option value="all">Xóa tất cả lịch phân ca test</option>
-                <option value="today">Chỉ lịch ngày chọn</option>
-                <option value="none">Giữ nguyên</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-gray-700 bg-gray-50 p-3 rounded-2xl border border-gray-200/80">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" v-model="cleanupForm.delete_orders" />
-              <span>Hóa đơn bán hàng ngày chọn</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" v-model="cleanupForm.delete_attendances" />
-              <span>Chấm công & báo cáo ca ngày chọn</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" v-model="cleanupForm.delete_cash_and_expenses" />
-              <span>Thu chi & két tiền ngày chọn</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" v-model="cleanupForm.delete_payroll" />
-              <span>Thưởng/phạt & phiếu chi lương ngày chọn</span>
-            </label>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
-              v-model="cleanupForm.password"
-              type="password"
-              placeholder="Mật khẩu Chủ quán..."
-              class="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold"
-            />
-            <input
-              v-model="cleanupForm.confirm_text"
-              type="text"
-              placeholder="Nhập chữ XOA để xác nhận..."
-              class="px-3.5 py-2 bg-red-50/50 border border-red-200 rounded-xl text-sm font-black uppercase"
-            />
-          </div>
-
-          <button
-            @click="runCleanupTestData"
-            :disabled="isCleaningUp"
-            class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-sm disabled:opacity-60"
-          >
-            {{ isCleaningUp ? 'Đang dọn dữ liệu test...' : '🧹 Xóa Dữ Liệu Test Đã Chọn' }}
-          </button>
-
-          <div v-if="cleanupResult" class="p-3 rounded-2xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-700">
-            Đã xóa: {{ cleanupResult.orders }} đơn hàng, {{ cleanupResult.attendances }} ca chấm công,
-            {{ cleanupResult.availability }} đăng ký rảnh, {{ cleanupResult.schedules }} lịch phân ca,
-            {{ cleanupResult.expenses }} khoản chi, {{ cleanupResult.daily_cash }} két ngày.
-          </div>
-        </div>
       </div>
     </div>
 
@@ -479,7 +394,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { showToast, VIETQR_BANKS, getShiftTimeForBranch, getTodayVN } from '../../utils/helpers'
+import { showToast, VIETQR_BANKS, getShiftTimeForBranch } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { loadBranches } from '../../utils/branchStore'
 
@@ -502,19 +417,6 @@ const settingsForm = ref({
 })
 
 const pwForm = ref({ current_password: '', new_password: '' })
-const cleanupForm = ref({
-  target_date: getTodayVN(),
-  delete_orders: true,
-  delete_attendances: true,
-  delete_cash_and_expenses: true,
-  delete_payroll: true,
-  availability_scope: 'all',
-  schedule_scope: 'all',
-  password: '',
-  confirm_text: ''
-})
-const isCleaningUp = ref(false)
-const cleanupResult = ref(null)
 const isSavingSettings = ref(false)
 const isTestingTg = ref(false)
 
@@ -757,36 +659,6 @@ const changeAdminPassword = async () => {
     pwForm.value = { current_password: '', new_password: '' }
   } else {
     showToast(data.error || 'Đổi mật khẩu thất bại', 'error')
-  }
-}
-
-const runCleanupTestData = async () => {
-  if (!cleanupForm.value.password) {
-    showToast('Vui lòng nhập mật khẩu Chủ quán', 'warning')
-    return
-  }
-  if (String(cleanupForm.value.confirm_text || '').trim().toUpperCase() !== 'XOA') {
-    showToast('Vui lòng nhập chính xác chữ XOA để xác nhận', 'warning')
-    return
-  }
-  isCleaningUp.value = true
-  try {
-    const res = await adminFetch('/settings/cleanup-test-data', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cleanupForm.value)
-    })
-    const data = await res.json()
-    if (res.ok) {
-      cleanupResult.value = data.deleted
-      cleanupForm.value.password = ''
-      cleanupForm.value.confirm_text = ''
-      showToast(data.message || 'Đã dọn dữ liệu test thành công!', 'success', 4500)
-    } else {
-      showToast(data.error || 'Dọn dữ liệu thất bại', 'error', 4000)
-    }
-  } finally {
-    isCleaningUp.value = false
   }
 }
 </script>
