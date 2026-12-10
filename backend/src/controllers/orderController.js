@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { ensureOrdersColumns } = require('../config/autoMigrate');
 const { getCache, setCache } = require('../utils/cache');
 const { STYLES, buildXlsxWorkbook } = require('../utils/excelBuilder');
 const {
@@ -59,7 +60,7 @@ async function getCheckoutCatalog(forceRefresh = false) {
 }
 
 exports.create = async (req, res) => {
-    const { cart_items, payment_method, discount_amount, order_note, client_request_id, branch_id } = req.body;
+    const { cart_items, payment_method, discount_amount, order_note, client_request_id, branch_id } = req.body || {};
 
     if (!Array.isArray(cart_items) || cart_items.length === 0) {
         return res.status(400).json({ error: 'Giỏ hàng đang trống!' });
@@ -176,77 +177,97 @@ exports.create = async (req, res) => {
         const finalTotalAmount = subtotalAmount - cleanDiscount;
         const cleanOrderNote = order_note ? String(order_note).trim().slice(0, 255) : null;
 
-        const connection = await db.getConnection();
-        try {
-            await connection.beginTransaction();
+        const runOrderTransaction = async () => {
+            const connection = await db.getConnection();
+            try {
+                await connection.beginTransaction();
 
-            const [orderResult] = await connection.query(
-                `INSERT INTO orders (branch_id, employee_id, attendance_id, subtotal_amount, discount_amount, total_amount, total_cogs, payment_method, order_note)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                [validBranchId, staffEmployeeId, staffAttendanceId, subtotalAmount, cleanDiscount, finalTotalAmount, totalCogs, validPaymentMethod, cleanOrderNote]
-            );
-            const orderId = orderResult.insertId;
-
-            const noToppingRows = [];
-            const withToppingDetails = [];
-
-            for (const det of details) {
-                if (det.itemToppings.length === 0) {
-                    noToppingRows.push([orderId, det.menu_item_id, det.size_name, det.quantity, det.unit_price, det.unit_cogs, det.note]);
-                } else {
-                    withToppingDetails.push(det);
-                }
-            }
-
-            const insertDetailTasks = [];
-
-            if (noToppingRows.length > 0) {
-                insertDetailTasks.push(
-                    connection.query(
-                        'INSERT INTO order_details (order_id, menu_item_id, size_name, quantity, unit_price, unit_cogs, note) VALUES ?',
-                        [noToppingRows]
-                    )
+                const [orderResult] = await connection.query(
+                    `INSERT INTO orders (branch_id, employee_id, attendance_id, subtotal_amount, discount_amount, total_amount, total_cogs, payment_method, order_note)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [validBranchId, staffEmployeeId, staffAttendanceId, subtotalAmount, cleanDiscount, finalTotalAmount, totalCogs, validPaymentMethod, cleanOrderNote]
                 );
-            }
+                const orderId = orderResult.insertId;
 
-            const toppingInsertRows = [];
-            const withToppingTasks = withToppingDetails.map(det =>
-                connection.query(
-                    `INSERT INTO order_details (order_id, menu_item_id, size_name, quantity, unit_price, unit_cogs, note)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                    [orderId, det.menu_item_id, det.size_name, det.quantity, det.unit_price, det.unit_cogs, det.note]
-                ).then(([detResult]) => {
-                    const detailId = detResult.insertId;
-                    for (const rt of det.itemToppings) {
-                        toppingInsertRows.push([detailId, rt.topping_id, rt.quantity, rt.unit_price, rt.unit_cogs]);
+                const noToppingRows = [];
+                const withToppingDetails = [];
+
+                for (const det of details) {
+                    if (det.itemToppings.length === 0) {
+                        noToppingRows.push([orderId, det.menu_item_id, det.size_name, det.quantity, det.unit_price, det.unit_cogs, det.note]);
+                    } else {
+                        withToppingDetails.push(det);
                     }
-                })
-            );
+                }
 
-            await Promise.all([...insertDetailTasks, ...withToppingTasks]);
+                const insertDetailTasks = [];
 
-            if (toppingInsertRows.length > 0) {
-                await connection.query(
-                    'INSERT INTO order_detail_toppings (order_detail_id, topping_id, quantity, unit_price, unit_cogs) VALUES ?',
-                    [toppingInsertRows]
+                if (noToppingRows.length > 0) {
+                    insertDetailTasks.push(
+                        connection.query(
+                            'INSERT INTO order_details (order_id, menu_item_id, size_name, quantity, unit_price, unit_cogs, note) VALUES ?',
+                            [noToppingRows]
+                        )
+                    );
+                }
+
+                const toppingInsertRows = [];
+                const withToppingTasks = withToppingDetails.map(det =>
+                    connection.query(
+                        `INSERT INTO order_details (order_id, menu_item_id, size_name, quantity, unit_price, unit_cogs, note)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                        [orderId, det.menu_item_id, det.size_name, det.quantity, det.unit_price, det.unit_cogs, det.note]
+                    ).then(([detResult]) => {
+                        const detailId = detResult.insertId;
+                        for (const rt of det.itemToppings) {
+                            toppingInsertRows.push([detailId, rt.topping_id, rt.quantity, rt.unit_price, rt.unit_cogs]);
+                        }
+                    })
                 );
+
+                await Promise.all([...insertDetailTasks, ...withToppingTasks]);
+
+                if (toppingInsertRows.length > 0) {
+                    await connection.query(
+                        'INSERT INTO order_detail_toppings (order_detail_id, topping_id, quantity, unit_price, unit_cogs) VALUES ?',
+                        [toppingInsertRows]
+                    );
+                }
+
+                await connection.commit();
+                connection.release();
+
+                return {
+                    id: orderId,
+                    branch_id: validBranchId,
+                    subtotal_amount: subtotalAmount,
+                    discount_amount: cleanDiscount,
+                    total_amount: finalTotalAmount,
+                    payment_method: validPaymentMethod,
+                    message: 'Thanh toán đơn hàng thành công'
+                };
+            } catch (err) {
+                try {
+                    await connection.rollback();
+                } catch (ignore) {}
+                connection.release();
+                throw err;
             }
+        };
 
-            await connection.commit();
-            connection.release();
-
-            return {
-                id: orderId,
-                branch_id: validBranchId,
-                subtotal_amount: subtotalAmount,
-                discount_amount: cleanDiscount,
-                total_amount: finalTotalAmount,
-                payment_method: validPaymentMethod,
-                message: 'Thanh toán đơn hàng thành công'
-            };
+        try {
+            return await runOrderTransaction();
         } catch (err) {
-            await connection.rollback();
-            connection.release();
+            const isMissingOrderCol =
+                err.code === 'ER_BAD_FIELD_ERROR' ||
+                err.errno === 1054 ||
+                /Unknown column/i.test(err.message || '');
+
+            if (isMissingOrderCol) {
+                console.warn('[Checkout Self-Heal] Missing column on orders, ensuring schema and retrying once...');
+                await ensureOrdersColumns(true);
+                return await runOrderTransaction();
+            }
             throw err;
         }
     };
@@ -267,6 +288,7 @@ exports.create = async (req, res) => {
         }
         res.status(201).json(responsePayload);
     } catch (err) {
+        console.error('[Checkout Error]', err.code || '', err.message);
         res.status(500).json({ error: err.message });
     } finally {
         if (reqKey) {

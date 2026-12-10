@@ -1359,8 +1359,14 @@ const executeCheckout = async () => {
       showPaymentModal.value = false
       isMobileCartOpen.value = false
     } else {
-      const errData = await res.json()
-      showToast('Lỗi thanh toán: ' + (errData.error || 'Lỗi máy chủ'), 'error')
+      const rawText = await res.text()
+      let errData = {}
+      try {
+        errData = rawText ? JSON.parse(rawText) : {}
+      } catch (e) {
+        errData = { error: rawText?.slice(0, 160) }
+      }
+      showToast(`Lỗi thanh toán (${res.status}): ${errData.error || 'Lỗi máy chủ'}`, 'error', 4500)
     }
   } catch (error) {
     console.error('Lỗi kết nối khi thanh toán:', error)

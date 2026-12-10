@@ -3,6 +3,8 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
+const { getMigrationState } = require('./config/autoMigrate');
+const { hasCloudinaryConfig } = require('./controllers/uploadController');
 
 const authRoutes = require('./routes/authRoutes');
 const branchRoutes = require('./routes/branchRoutes');
@@ -53,7 +55,12 @@ app.use((req, res, next) => {
 
 // Endpoint kiểm tra sức khỏe và chống ngủ đông (Keep-alive cho UptimeRobot / Cron job)
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({
+        status: 'ok',
+        timestamp: new Date().toISOString(),
+        migration: getMigrationState(),
+        cloudinary_configured: hasCloudinaryConfig()
+    });
 });
 
 app.use('/api/auth', authRoutes);
@@ -75,6 +82,16 @@ app.use('/api/settings', settingsRoutes);
 // Root endpoint (giúp ping trực tiếp URL chính không bị 404)
 app.get('/', (req, res) => {
     res.json({ status: 'ok', message: 'Em Bong POS Backend is running' });
+});
+
+// Bộ xử lý lỗi tập trung trả JSON (tránh Multer/Cloudinary trả HTML 500 làm frontend parse lỗi)
+app.use((err, req, res, next) => {
+    console.error('[Express Error]', req.method, req.originalUrl, err.code || '', err.message);
+    if (res.headersSent) {
+        return next(err);
+    }
+    const status = err.status || err.statusCode || (err.name === 'MulterError' ? 400 : 500);
+    res.status(status).json({ error: err.message || 'Lỗi xử lý máy chủ' });
 });
 
 // Phục vụ ứng dụng Vue Frontend từ thư mục dist (nếu có build cục bộ)
