@@ -283,6 +283,23 @@
 
           <!-- 4. Chỉnh Sửa & Duyệt Công -->
           <div class="p-4 rounded-2xl bg-brand-50/70 border border-brand-200 space-y-3">
+            <div v-if="!selectedAtt.checkout_at" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="text-xs font-bold text-amber-900">
+                ⚠️ Nhân viên chưa bấm kết ca trên điện thoại.
+                <span v-if="selectedAtt.status !== 'open'" class="block text-red-600 font-extrabold mt-0.5">
+                  Ca này đang bị chuyển khỏi trạng thái "Đang mở ca", nhân viên sẽ không thấy nút Kết ca nếu không mở lại!
+                </span>
+              </div>
+              <button
+                v-if="selectedAtt.status !== 'open'"
+                type="button"
+                @click="reopenShift(selectedAtt)"
+                class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shrink-0 shadow-xs"
+              >
+                🔄 Chuyển về Đang mở ca (để NV kết ca)
+              </button>
+            </div>
+
             <div class="font-extrabold text-sm text-brand-800">✅ Duyệt Giờ Tính Lương & Trạng Thái</div>
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
@@ -297,6 +314,7 @@
               <div>
                 <label class="block text-[11px] font-bold text-gray-600 mb-1">Trạng thái duyệt</label>
                 <select v-model="reviewForm.status" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold">
+                  <option value="open">🟢 Đang mở ca (chưa kết ca)</option>
                   <option value="approved">✅ Đã duyệt</option>
                   <option value="completed">✓ Hợp lệ</option>
                   <option value="flagged">🚨 Giữ cờ kiểm tra</option>
@@ -306,7 +324,7 @@
               <div class="flex flex-col justify-center bg-white px-3 py-2 rounded-xl border border-brand-200">
                 <span class="text-[10px] font-bold text-gray-400 uppercase">Lương ca sau duyệt</span>
                 <span class="text-lg font-black text-brand-600">
-                  {{ formatPrice(reviewForm.status === 'rejected' ? 0 : Math.round((reviewForm.payable_minutes / 60) * reviewForm.hourly_rate_snapshot)) }}
+                  {{ formatPrice((reviewForm.status === 'rejected' || reviewForm.status === 'open') ? 0 : Math.round((reviewForm.payable_minutes / 60) * reviewForm.hourly_rate_snapshot)) }}
                 </span>
               </div>
             </div>
@@ -474,8 +492,24 @@ const openDetailModal = (att) => {
   reviewForm.value = {
     payable_minutes: att.payable_minutes,
     hourly_rate_snapshot: att.hourly_rate_snapshot,
-    status: att.status === 'flagged' || att.status === 'open' ? 'approved' : att.status,
+    status: att.status === 'flagged' ? 'approved' : att.status,
     admin_note: att.admin_note || ''
+  }
+}
+
+const reopenShift = async (att) => {
+  const res = await adminFetch(`/attendance/${att.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'open', payable_minutes: 0 })
+  })
+  const data = await res.json()
+  if (res.ok) {
+    showToast(`Đã chuyển ca của ${att.employee_name} về Đang mở ca!`)
+    selectedAtt.value = null
+    await fetchAttendances()
+  } else {
+    showToast(data.error || 'Lỗi chuyển trạng thái ca', 'error')
   }
 }
 

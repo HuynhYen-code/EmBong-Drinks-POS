@@ -911,13 +911,18 @@ exports.adminUpdate = async (req, res) => {
 
         const validStatuses = ['open', 'completed', 'flagged', 'approved', 'rejected'];
         const nextStatus = validStatuses.includes(status) ? status : cur.status;
-        const nextMins = payable_minutes !== undefined
+        let nextMins = payable_minutes !== undefined
             ? Math.max(0, parseInt(payable_minutes, 10) || 0)
             : cur.payable_minutes;
+        if (nextStatus === 'open' && !cur.checkout_at) {
+            nextMins = 0;
+        }
         const nextRate = hourly_rate_snapshot !== undefined
             ? Math.max(0, parseFloat(hourly_rate_snapshot) || 0)
             : (parseFloat(cur.hourly_rate_snapshot) || 0);
-        const nextPay = nextStatus === 'rejected' ? 0 : Math.round((nextMins / 60) * nextRate);
+        const nextPay = (nextStatus === 'rejected' || nextStatus === 'open')
+            ? 0
+            : Math.round((nextMins / 60) * nextRate);
 
         await db.query(
             `UPDATE shift_attendances
@@ -944,7 +949,9 @@ exports.adminUpdate = async (req, res) => {
             hourly_rate_snapshot: nextRate,
             calculated_pay: nextPay,
             status: nextStatus,
-            message: 'Đã cập nhật & duyệt ca chấm công thành công'
+            message: nextStatus === 'open'
+                ? 'Đã chuyển ca về trạng thái Đang mở ca'
+                : 'Đã cập nhật & duyệt ca chấm công thành công'
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
