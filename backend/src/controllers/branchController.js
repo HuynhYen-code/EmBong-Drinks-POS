@@ -221,36 +221,47 @@ exports.deleteShiftTemplate = async (req, res) => {
 exports.testTelegram = async (req, res) => {
     try {
         let token = String(req.body?.telegram_bot_token || '').trim();
-        let chatId = String(req.body?.telegram_chat_id || '').trim();
+        let rawChats = String(req.body?.telegram_chat_id || '').trim();
 
-        if (!token || !chatId) {
+        if (!token || !rawChats) {
             const [rows] = await db.query(
                 "SELECT setting_key, setting_value FROM shop_settings WHERE setting_key IN ('telegram_bot_token', 'telegram_chat_id')"
             );
             for (const r of rows) {
                 if (r.setting_key === 'telegram_bot_token' && !token) token = r.setting_value || '';
-                if (r.setting_key === 'telegram_chat_id' && !chatId) chatId = r.setting_value || '';
+                if (r.setting_key === 'telegram_chat_id' && !rawChats) rawChats = r.setting_value || '';
             }
         }
 
-        if (!token || !chatId) {
+        if (!token) token = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+        if (!rawChats) rawChats = String(process.env.TELEGRAM_CHAT_ID || '').trim();
+
+        const chatIds = rawChats.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+        if (!token || chatIds.length === 0) {
             return res.status(400).json({ error: 'Vui lòng nhập Bot Token và Chat ID trước khi gửi thử' });
         }
 
-        const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                chat_id: chatId,
-                text: '✅ Kết nối thành công Telegram Bot cho hệ thống Em Bông POS (2 chi nhánh)!'
-            })
-        });
-        const data = await resp.json();
-        if (!resp.ok || !data.ok) {
-            return res.status(400).json({ error: data.description || 'Telegram từ chối gửi tin nhắn' });
+        const failed = [];
+        for (const chatId of chatIds) {
+            const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: chatId,
+                    text: '✅ Kết nối thành công Telegram Bot cho hệ thống Em Bông POS (báo cáo đầu/cuối ca)!'
+                })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+                failed.push(`${chatId}: ${data.description || 'Telegram từ chối'}`);
+            }
         }
 
-        res.json({ message: 'Đã gửi tin nhắn thử nghiệm tới Telegram thành công!' });
+        if (failed.length > 0) {
+            return res.status(400).json({ error: `Không gửi được tới Telegram (${failed.join('; ')})` });
+        }
+
+        res.json({ message: `Đã gửi tin nhắn thử nghiệm tới ${chatIds.length} Telegram Chat thành công!` });
     } catch (err) {
         res.status(500).json({ error: 'Lỗi kết nối Telegram: ' + err.message });
     }

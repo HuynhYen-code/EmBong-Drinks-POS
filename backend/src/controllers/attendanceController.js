@@ -460,8 +460,8 @@ exports.checkIn = async (req, res) => {
         );
         const created = applyResolvedShiftTime(createdRows[0]);
 
-        // Gửi thông báo Telegram (bất đồng bộ không chặn response)
-        sendShiftTelegramNotification({
+        // Gửi thông báo Telegram (chờ gửi xong để đảm bảo serverless/Render không cắt ngang request)
+        const tgResult = await sendShiftTelegramNotification({
             type: 'checkin',
             attendance: created,
             branch,
@@ -471,6 +471,7 @@ exports.checkIn = async (req, res) => {
 
         res.status(201).json({
             attendance: sanitizeAttendanceForStaff(created),
+            telegram_sent: Boolean(tgResult && tgResult.sent > 0),
             message: 'Mở ca & báo cáo đầu ca thành công!'
         });
     } catch (err) {
@@ -795,7 +796,7 @@ exports.checkOut = async (req, res) => {
         );
         const updated = applyResolvedShiftTime(updatedRows[0]);
 
-        sendShiftTelegramNotification({
+        const tgResult = await sendShiftTelegramNotification({
             type: 'checkout',
             attendance: updated,
             branch,
@@ -805,6 +806,7 @@ exports.checkOut = async (req, res) => {
 
         res.json({
             attendance: sanitizeAttendanceForStaff(updated),
+            telegram_sent: Boolean(tgResult && tgResult.sent > 0),
             message: prepMinutes > 0 && payableMinutes > 0
                 ? `Kết ca thành công! Ghi nhận ${payableMinutes} phút tính lương (đã cộng +${prepMinutes}p đầu ca).`
                 : `Kết ca thành công! Ghi nhận ${payableMinutes} phút làm việc.`

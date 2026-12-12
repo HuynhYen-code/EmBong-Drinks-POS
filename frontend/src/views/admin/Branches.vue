@@ -169,14 +169,17 @@
         </div>
 
         <div class="pt-3 border-t border-gray-100 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-extrabold text-gray-700 uppercase">📨 Thông báo Telegram khi Mở/Đóng ca (Tùy chọn)</label>
-            <button type="button" @click="testTelegram" :disabled="isTestingTg" class="text-xs font-bold text-blue-600 hover:underline">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold text-gray-700 uppercase">📨 Bot Telegram Nhận Báo Cáo Đầu / Cuối Ca</label>
+            <button type="button" @click="testTelegram" :disabled="isTestingTg" class="text-xs font-bold text-blue-600 hover:underline shrink-0">
               {{ isTestingTg ? 'Đang gửi...' : 'Gửi tin nhắn thử' }}
             </button>
           </div>
+          <p class="text-[11px] text-gray-500 font-medium leading-snug">
+            Mỗi lần nhân viên mở ca & kết ca sẽ tự động gửi ảnh, số liệu két/ly và danh sách món sắp hết / đã hết / hư vào Bot (nhiều Chat ID cách nhau bằng dấu phẩy).
+          </p>
           <input v-model="settingsForm.telegram_bot_token" type="text" placeholder="Telegram Bot Token..." class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-xs" />
-          <input v-model="settingsForm.telegram_chat_id" type="text" placeholder="Telegram Chat ID của Chủ quán..." class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-xs" />
+          <input v-model="settingsForm.telegram_chat_id" type="text" placeholder="Telegram Chat ID (VD: 123456789 hoặc -1001234567890)..." class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-medium text-xs" />
         </div>
 
         <button
@@ -193,7 +196,7 @@
         <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-gray-100 space-y-4">
           <div>
             <h3 class="text-lg font-extrabold text-textmain">📦 Danh Mục Check Nguyên Liệu Đầu / Cuối Ca</h3>
-            <p class="text-xs text-gray-500 font-medium mt-0.5">Nhân viên sẽ tick Đủ / Sắp hết / Hết / Hư hỏng khi mở & đóng ca</p>
+            <p class="text-xs text-gray-500 font-medium mt-0.5">Kéo thả, bấm ▲ ▼ để sắp xếp thứ tự hoặc sửa tên trực tiếp rồi bấm Lưu</p>
           </div>
 
           <div class="flex gap-2">
@@ -207,14 +210,61 @@
             <button type="button" @click="addChecklistItem" class="px-4 py-2 rounded-xl bg-brand-500 text-white font-bold text-xs">+ Thêm</button>
           </div>
 
-          <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+          <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">
             <div
               v-for="(item, idx) in checklistList"
               :key="idx"
-              class="flex items-center justify-between px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold"
+              draggable="true"
+              @dragstart="onChecklistDragStart(idx)"
+              @dragover.prevent="onChecklistDragOver(idx)"
+              @drop.prevent="onChecklistDrop(idx)"
+              @dragend="onChecklistDragEnd"
+              :class="[
+                'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-sm font-bold transition select-none',
+                dragOverChecklistIdx === idx && dragChecklistIdx !== idx
+                  ? 'bg-brand-50 border-brand-400 ring-2 ring-brand-200'
+                  : dragChecklistIdx === idx
+                    ? 'bg-gray-100 border-gray-300 opacity-60'
+                    : 'bg-gray-50 border-gray-100 hover:border-gray-200'
+              ]"
             >
-              <span class="text-gray-700">{{ idx + 1 }}. {{ item }}</span>
-              <button type="button" @click="checklistList.splice(idx, 1)" class="text-red-500 text-xs font-bold px-2 hover:bg-red-50 rounded-lg">Xóa</button>
+              <div class="flex items-center gap-1.5 flex-1 min-w-0">
+                <span class="text-gray-400 cursor-grab active:cursor-grabbing px-1 text-base leading-none" title="Kéo để đổi thứ tự">⋮⋮</span>
+                <span class="text-xs font-extrabold text-gray-400 w-5 text-right shrink-0">{{ idx + 1 }}.</span>
+                <input
+                  v-model="checklistList[idx]"
+                  type="text"
+                  class="flex-1 min-w-0 bg-transparent border border-transparent focus:bg-white focus:border-brand-300 rounded-lg px-2 py-1 text-sm font-bold text-gray-700 outline-none"
+                />
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  @click="moveChecklistItem(idx, -1)"
+                  :disabled="idx === 0"
+                  title="Đưa lên trên"
+                  class="w-7 h-7 rounded-lg bg-white border border-gray-200 text-gray-600 text-[11px] font-black hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  @click="moveChecklistItem(idx, 1)"
+                  :disabled="idx === checklistList.length - 1"
+                  title="Đưa xuống dưới"
+                  class="w-7 h-7 rounded-lg bg-white border border-gray-200 text-gray-600 text-[11px] font-black hover:bg-brand-50 hover:text-brand-700 disabled:opacity-30"
+                >
+                  ▼
+                </button>
+                <button
+                  type="button"
+                  @click="checklistList.splice(idx, 1)"
+                  title="Xóa mục này"
+                  class="px-2 h-7 rounded-lg text-red-500 text-xs font-bold hover:bg-red-50"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
           </div>
 
@@ -402,6 +452,8 @@ const branchList = ref([])
 const shiftList = ref([])
 const checklistList = ref([])
 const newChecklistItem = ref('')
+const dragChecklistIdx = ref(null)
+const dragOverChecklistIdx = ref(null)
 
 const settingsForm = ref({
   rate_probation: 17000,
@@ -596,6 +648,43 @@ const addChecklistItem = () => {
   newChecklistItem.value = ''
 }
 
+const moveChecklistItem = (idx, delta) => {
+  const target = idx + delta
+  if (target < 0 || target >= checklistList.value.length) return
+  const list = [...checklistList.value]
+  const [moved] = list.splice(idx, 1)
+  list.splice(target, 0, moved)
+  checklistList.value = list
+}
+
+const onChecklistDragStart = (idx) => {
+  dragChecklistIdx.value = idx
+}
+
+const onChecklistDragOver = (idx) => {
+  dragOverChecklistIdx.value = idx
+}
+
+const onChecklistDrop = (targetIdx) => {
+  const fromIdx = dragChecklistIdx.value
+  if (fromIdx === null || fromIdx === targetIdx) {
+    dragChecklistIdx.value = null
+    dragOverChecklistIdx.value = null
+    return
+  }
+  const list = [...checklistList.value]
+  const [moved] = list.splice(fromIdx, 1)
+  list.splice(targetIdx, 0, moved)
+  checklistList.value = list
+  dragChecklistIdx.value = null
+  dragOverChecklistIdx.value = null
+}
+
+const onChecklistDragEnd = () => {
+  dragChecklistIdx.value = null
+  dragOverChecklistIdx.value = null
+}
+
 const saveSettings = async () => {
   isSavingSettings.value = true
   try {
@@ -611,14 +700,16 @@ const saveSettings = async () => {
 }
 
 const saveChecklistOnly = async () => {
+  const cleaned = checklistList.value.map(s => String(s || '').trim()).filter(Boolean)
+  checklistList.value = cleaned
   isSavingSettings.value = true
   try {
     const res = await adminFetch('/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ checklist_items: checklistList.value })
+      body: JSON.stringify({ checklist_items: cleaned })
     })
-    if (res.ok) showToast('Đã lưu danh mục kiểm tra nguyên liệu!')
+    if (res.ok) showToast('Đã lưu danh mục & thứ tự kiểm tra nguyên liệu!')
   } finally {
     isSavingSettings.value = false
   }
