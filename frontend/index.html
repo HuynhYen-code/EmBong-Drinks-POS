@@ -8,6 +8,55 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        var KEY = 'embong_chunk_reload_at';
+        function doReload() {
+          window.location.reload();
+        }
+        function recoverFromStaleChunk() {
+          try {
+            var last = Number(sessionStorage.getItem(KEY) || 0);
+            if (Date.now() - last < 15000) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (e) {}
+
+          var tasks = [];
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+            tasks.push(
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              })
+            );
+          }
+          if ('caches' in window && window.caches.keys) {
+            tasks.push(
+              window.caches.keys().then(function (names) {
+                return Promise.all(names.map(function (n) { return window.caches.delete(n); }));
+              })
+            );
+          }
+          Promise.all(tasks).then(doReload, doReload);
+        }
+
+        window.addEventListener('error', function (event) {
+          var target = event && event.target;
+          if (
+            target &&
+            target.tagName === 'SCRIPT' &&
+            target.src &&
+            target.src.indexOf('/assets/') !== -1
+          ) {
+            recoverFromStaleChunk();
+          }
+        }, true);
+
+        window.addEventListener('vite:preloadError', function (event) {
+          if (event && event.preventDefault) event.preventDefault();
+          recoverFromStaleChunk();
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>
