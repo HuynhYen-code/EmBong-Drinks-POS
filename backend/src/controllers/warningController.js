@@ -84,7 +84,7 @@ exports.create = async (req, res) => {
     try {
         await ensureWarningsTable().catch(() => {});
         const [empRows] = await db.query(
-            'SELECT id, branch_id, full_name, phone FROM employees WHERE id = ? LIMIT 1',
+            'SELECT id, primary_branch_id, full_name, phone FROM employees WHERE id = ? LIMIT 1',
             [empId]
         );
         if (empRows.length === 0) {
@@ -97,7 +97,7 @@ exports.create = async (req, res) => {
         const cleanDesc = String(description || '').trim();
         const validDate = incident_date || getVietnamDateStr();
         const parsedBranch = parseInt(branch_id, 10);
-        const branchIdVal = parsedBranch > 0 ? parsedBranch : (emp.branch_id || null);
+        const branchIdVal = parsedBranch > 0 ? parsedBranch : (emp.primary_branch_id || null);
         const fineAmt = validSeverity === 'fine' ? Math.max(0, Math.round(parseFloat(fine_amount) || 0)) : 0;
 
         let payrollAdjustmentId = null;

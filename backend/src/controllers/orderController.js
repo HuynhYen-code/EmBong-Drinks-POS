@@ -482,7 +482,7 @@ exports.getStats = async (req, res) => {
 
         const weekStart = getWeekStartMonday(selectedDate);
         const weekEnd = addDays(weekStart, 6);
-        const salaryBranchSql = branchId ? ' AND e.branch_id = ?' : '';
+        const salaryBranchSql = branchId ? ' AND e.primary_branch_id = ?' : '';
 
         const weekSalaryPromise = db.query(`
             SELECT COALESCE(SUM(pp.net_pay), 0) AS total_paid, COUNT(pp.id) AS payment_count
@@ -1481,7 +1481,7 @@ exports.getPosShiftOrders = async (req, res) => {
     try {
         await ensureOrdersColumns().catch(() => {});
         const isAdmin = Boolean(req.auth && req.auth.role === 'admin');
-        const validBranchId = Math.max(1, parseInt(req.query.branch_id, 10) || req.employee?.branch_id || 1);
+        const validBranchId = Math.max(1, parseInt(req.query.branch_id, 10) || req.employee?.primary_branch_id || 1);
         const todayStr = getVietnamDateStr();
 
         let openShift = null;
