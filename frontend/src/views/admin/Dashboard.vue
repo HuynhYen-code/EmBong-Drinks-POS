@@ -164,10 +164,10 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 items-start">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-5 items-start">
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Doanh Thu Tháng</div>
-            <div class="text-lg sm:text-xl font-black text-brand-700">{{ formatPrice(monthStats.revenue) }}</div>
+            <div class="text-base sm:text-xl font-black text-brand-700 break-words">{{ formatPrice(monthStats.revenue) }}</div>
             <div class="text-[11px] text-gray-500 font-medium">
               TM {{ formatPrice(monthStats.cash_revenue) }} · CK {{ formatPrice(monthStats.transfer_revenue) }}
             </div>
@@ -175,25 +175,25 @@
 
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Tổng Số Ly</div>
-            <div class="text-lg sm:text-xl font-black text-emerald-600">{{ monthStats.cups }} <span class="text-xs">ly</span></div>
+            <div class="text-base sm:text-xl font-black text-emerald-600 break-words">{{ monthStats.cups }} <span class="text-xs">ly</span></div>
             <div class="text-[11px] text-gray-500 font-medium">{{ monthStats.total_orders }} đơn hàng</div>
           </div>
 
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Lợi Nhuận Gộp</div>
-            <div class="text-lg sm:text-xl font-black text-brand-600">{{ formatPrice(monthStats.profit) }}</div>
+            <div class="text-base sm:text-xl font-black text-brand-600 break-words">{{ formatPrice(monthStats.profit) }}</div>
             <div class="text-[11px] text-orange-500 font-semibold">COGS: {{ formatPrice(monthStats.cogs) }}</div>
           </div>
 
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Lương Đã Trả Tuần</div>
-            <div class="text-lg sm:text-xl font-black text-indigo-600">{{ formatPrice(weekSalary.paid_salary || 0) }}</div>
+            <div class="text-base sm:text-xl font-black text-indigo-600 break-words">{{ formatPrice(weekSalary.paid_salary || 0) }}</div>
             <div class="text-[11px] text-gray-500 font-medium">{{ weekSalary.payment_count || 0 }} phiếu đã thanh toán</div>
           </div>
 
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Lương Đã Trả Tháng</div>
-            <div class="text-lg sm:text-xl font-black text-purple-700">{{ formatPrice(monthStats.paid_salary || 0) }}</div>
+            <div class="text-base sm:text-xl font-black text-purple-700 break-words">{{ formatPrice(monthStats.paid_salary || 0) }}</div>
             <div class="text-[11px] text-gray-500 font-medium">
               {{ monthStats.paid_salary_count || 0 }} phiếu · Chi vận hành {{ formatPrice(monthStats.non_salary_expenses ?? monthStats.expenses ?? 0) }}
             </div>
@@ -201,7 +201,7 @@
 
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Lãi Ròng Thực Tế</div>
-            <div :class="['text-lg sm:text-xl font-black', (monthStats.net_profit ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-600']">
+            <div :class="['text-base sm:text-xl font-black break-words', (monthStats.net_profit ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-600']">
               {{ formatPrice(monthStats.net_profit ?? ((monthStats.profit || 0) - (monthStats.expenses || 0))) }}
             </div>
             <button

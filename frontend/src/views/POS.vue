@@ -2,9 +2,9 @@
   <div class="h-dvh flex flex-col font-sans text-textmain bg-surface overflow-hidden">
     <!-- Top Bar -->
     <header class="bg-white shadow-2xs z-20 border-b border-gray-100 h-14 sm:h-16 shrink-0">
-      <div class="h-full px-3 sm:px-6 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-          <img src="/logo.jpg" alt="Em Bông Logo" class="h-9 sm:h-11 w-auto object-contain rounded-lg shrink-0" />
+      <div class="h-full px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-3 min-w-0">
+          <img src="/logo.jpg" alt="Em Bông Logo" class="h-8 sm:h-11 w-auto object-contain rounded-lg shrink-0" />
           <!-- Bộ chọn Chi Nhánh trực quan -->
           <div v-if="branches.length > 0" class="flex items-center bg-gray-100 p-0.5 sm:p-1 rounded-xl border border-gray-200/80 shrink-0">
             <button
@@ -13,13 +13,13 @@
               type="button"
               @click="setPosBranch(b.id)"
               :class="[
-                'px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1',
+                'px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition flex items-center gap-1 whitespace-nowrap',
                 Number(selectedPosBranchId) === Number(b.id)
                   ? (Number(b.id) === 1 ? 'bg-brand-500 text-white shadow-2xs' : 'bg-indigo-600 text-white shadow-2xs')
                   : 'text-gray-600 hover:text-gray-900'
               ]"
             >
-              <span>📍</span>
+              <span class="hidden sm:inline">📍</span>
               <span>{{ b.code }}</span>
             </button>
           </div>
@@ -30,8 +30,8 @@
         </div>
 
         <!-- Quick Actions -->
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <!-- Người dùng đang đăng nhập POS -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Người dùng đang đăng nhập POS (Desktop/Tablet) -->
           <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-gray-700">
             <span>👤</span>
             <span class="max-w-[110px] truncate">{{ posOperatorLabel }}</span>
@@ -49,38 +49,40 @@
           <button
             type="button"
             @click="openShiftOrdersDrawer"
-            class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 font-bold text-xs sm:text-sm flex items-center gap-1 transition"
+            class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition whitespace-nowrap"
             title="Xem lại danh sách đơn hàng đã lên trong ca (chỉ đọc)"
           >
             <span>🧾</span>
-            <span class="hidden sm:inline">Đơn Ca Này</span>
+            <span class="hidden sm:inline">Đơn Ca<span class="hidden lg:inline"> Này</span></span>
           </button>
 
-          <!-- Cổng Nhân Viên / Chấm Công -->
+          <!-- Cổng Nhân Viên / Chấm Công (Desktop/Tablet) -->
           <router-link
             to="/staff"
-            class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 font-bold text-xs sm:text-sm flex items-center gap-1 transition"
+            class="hidden md:flex h-10 px-3.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 font-bold text-xs sm:text-sm items-center gap-1 transition whitespace-nowrap"
             title="Chấm công, đăng ký lịch & phiếu lương"
           >
             <span>⏰</span>
-            <span class="hidden sm:inline">Chấm Công</span>
+            <span class="hidden lg:inline">Chấm Công</span>
           </router-link>
 
           <!-- Tra cứu Công thức pha chế nhanh -->
           <button
+            type="button"
             @click="openRecipeDrawer"
-            class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+            class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition whitespace-nowrap"
             title="Tra cứu nhanh công thức pha chế"
           >
             <span>📖</span>
-            <span class="hidden md:inline">Công Thức</span>
+            <span class="hidden sm:inline">Công Thức</span>
           </button>
 
-          <!-- Bật/Tắt Âm thanh thanh toán -->
+          <!-- Bật/Tắt Âm thanh thanh toán (Desktop/Tablet) -->
           <button
+            type="button"
             @click="toggleSoundMute"
             :class="[
-              'w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center text-base transition',
+              'hidden md:flex w-10 h-10 rounded-xl border items-center justify-center text-base transition',
               isSoundMuted
                 ? 'bg-gray-100 text-gray-400 border-gray-200'
                 : 'bg-brand-50 text-brand-600 border-brand-200 hover:bg-brand-100'
@@ -90,23 +92,24 @@
             {{ isSoundMuted ? '🔇' : '🔊' }}
           </button>
 
-          <!-- Quản trị (hiển thị cả trên mobile & desktop) -->
+          <!-- Quản trị (Desktop/Tablet) -->
           <router-link
             to="/admin"
-            class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+            class="hidden md:flex h-10 px-3.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs sm:text-sm items-center gap-1.5 transition whitespace-nowrap"
           >
             <span>⚙️</span>
-            <span class="hidden sm:inline">Quản Trị</span>
+            <span class="hidden lg:inline">Quản Trị</span>
           </router-link>
 
-          <!-- Đăng xuất nhanh trên mobile -->
+          <!-- Nút Menu mở rộng trên Mobile (< md) -->
           <button
             type="button"
-            @click="handlePosLogout"
-            class="md:hidden w-9 h-9 rounded-xl bg-red-50 text-red-600 border border-red-200 flex items-center justify-center text-sm font-bold"
-            title="Đăng xuất POS"
+            @click="showPosMobileMenu = true"
+            class="md:hidden w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-base font-black text-gray-700 shrink-0"
+            title="Mở menu chức năng"
+            aria-label="Mở menu"
           >
-            🚪
+            ☰
           </button>
         </div>
       </div>
@@ -854,25 +857,26 @@
       class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-2xl h-[90dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden">
-        <div class="px-5 py-4 bg-gradient-to-r from-sky-600 to-sky-500 text-white flex items-center justify-between gap-2 shrink-0">
-          <div>
-            <h3 class="text-lg font-extrabold flex items-center gap-2">
+        <div class="px-4 py-3 sm:px-5 sm:py-4 bg-gradient-to-r from-sky-600 to-sky-500 text-white flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-1.5 flex-wrap leading-snug">
               <span>🧾</span>
-              <span>{{ shiftOrdersData?.scope === 'shift' ? 'Đơn Hàng Trong Ca Hiện Tại' : 'Đơn Hàng Hôm Nay' }}</span>
-              <span v-if="activeBranch" class="text-xs px-2 py-0.5 rounded-full bg-white/20 font-bold">{{ activeBranch.code }}</span>
+              <span>{{ shiftOrdersData?.scope === 'shift' ? 'Đơn Ca Hiện Tại' : 'Đơn Hôm Nay' }}</span>
+              <span v-if="activeBranch" class="text-[11px] px-2 py-0.5 rounded-full bg-white/20 font-bold">{{ activeBranch.code }}</span>
             </h3>
-            <p class="text-[11px] text-sky-100 mt-0.5 font-medium">
-              👁️ Chế độ chỉ xem để kiểm tra nhầm món · Không thể chỉnh sửa hoặc xóa hóa đơn
+            <p class="text-[11px] text-sky-100 mt-0.5 font-medium truncate">
+              👁️ Chỉ xem để đối soát · Không thể xóa/sửa đơn
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               @click="fetchShiftOrders"
               :disabled="isLoadingShiftOrders"
-              class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition disabled:opacity-50"
+              class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition disabled:opacity-50 whitespace-nowrap"
             >
-              {{ isLoadingShiftOrders ? 'Đang tải...' : '🔄 Làm mới' }}
+              <span>🔄</span>
+              <span class="hidden sm:inline ml-1">{{ isLoadingShiftOrders ? 'Đang tải...' : 'Làm mới' }}</span>
             </button>
             <button
               type="button"
@@ -884,24 +888,24 @@
           </div>
         </div>
 
-        <div class="p-4 bg-sky-50/70 border-b border-sky-100 grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-          <div class="bg-white rounded-xl p-2.5 border border-sky-100">
+        <div class="p-3 sm:p-4 bg-sky-50/70 border-b border-sky-100 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 shrink-0">
+          <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-sky-100">
             <div class="text-[11px] font-bold text-gray-500">Số đơn / Tổng ly</div>
-            <div class="text-base font-black text-sky-700 mt-0.5">
+            <div class="text-sm sm:text-base font-black text-sky-700 mt-0.5">
               {{ shiftOrdersData?.summary?.total_orders || 0 }} đơn · {{ shiftOrdersData?.summary?.total_cups || 0 }} ly
             </div>
           </div>
-          <div class="bg-white rounded-xl p-2.5 border border-emerald-100">
+          <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-emerald-100">
             <div class="text-[11px] font-bold text-gray-500">Tiền mặt</div>
-            <div class="text-base font-black text-emerald-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.cash_revenue || 0) }}</div>
+            <div class="text-sm sm:text-base font-black text-emerald-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.cash_revenue || 0) }}</div>
           </div>
-          <div class="bg-white rounded-xl p-2.5 border border-indigo-100">
+          <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-indigo-100">
             <div class="text-[11px] font-bold text-gray-500">Chuyển khoản</div>
-            <div class="text-base font-black text-indigo-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.transfer_revenue || 0) }}</div>
+            <div class="text-sm sm:text-base font-black text-indigo-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.transfer_revenue || 0) }}</div>
           </div>
-          <div class="bg-white rounded-xl p-2.5 border border-gray-200">
+          <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-gray-200">
             <div class="text-[11px] font-bold text-gray-500">Tổng doanh thu</div>
-            <div class="text-base font-black text-gray-900 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.revenue || 0) }}</div>
+            <div class="text-sm sm:text-base font-black text-gray-900 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.revenue || 0) }}</div>
           </div>
         </div>
 
@@ -953,6 +957,86 @@
               <span v-if="order.discount_amount > 0" class="text-rose-600 font-bold ml-auto">Giảm giá: -{{ formatPrice(order.discount_amount) }}</span>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Action Sheet Menu (Mở từ nút ☰ trên điện thoại) -->
+    <div
+      v-if="showPosMobileMenu"
+      @click.self="showPosMobileMenu = false"
+      class="md:hidden fixed inset-0 bg-black/55 backdrop-blur-xs z-50 flex items-end justify-center"
+    >
+      <div class="bg-white w-full rounded-t-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[85dvh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-gray-100">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-gray-400 uppercase">Đang đăng nhập POS</div>
+            <div class="text-base font-black text-textmain truncate">👤 {{ posOperatorLabel }}</div>
+            <div v-if="activeBranch" class="text-xs font-bold text-brand-600 mt-0.5">📍 {{ activeBranch.name }}</div>
+          </div>
+          <button
+            type="button"
+            @click="showPosMobileMenu = false"
+            class="w-9 h-9 rounded-full bg-gray-100 font-bold text-gray-500 flex items-center justify-center shrink-0"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <button
+            type="button"
+            @click="showPosMobileMenu = false; openShiftOrdersDrawer()"
+            class="w-full px-4 py-3 rounded-2xl bg-sky-50 border border-sky-200/80 text-sky-800 font-extrabold text-sm flex items-center justify-between"
+          >
+            <span>🧾 Xem Đơn Trong Ca (Chỉ đọc)</span>
+            <span>→</span>
+          </button>
+
+          <router-link
+            to="/staff"
+            @click="showPosMobileMenu = false"
+            class="w-full px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-extrabold text-sm flex items-center justify-between"
+          >
+            <span>⏰ Cổng Nhân Viên (Chấm công &amp; Lịch)</span>
+            <span>→</span>
+          </router-link>
+
+          <button
+            type="button"
+            @click="showPosMobileMenu = false; openRecipeDrawer()"
+            class="w-full px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-800 font-extrabold text-sm flex items-center justify-between"
+          >
+            <span>📖 Tra Cứu Công Thức Pha Chế</span>
+            <span>→</span>
+          </button>
+
+          <button
+            type="button"
+            @click="toggleSoundMute"
+            class="w-full px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-gray-700 font-extrabold text-sm flex items-center justify-between"
+          >
+            <span>{{ isSoundMuted ? '🔇 Âm thanh thanh toán: Đang TẮT' : '🔊 Âm thanh thanh toán: Đang BẬT' }}</span>
+            <span class="text-xs text-brand-600">{{ isSoundMuted ? 'Bật' : 'Tắt' }}</span>
+          </button>
+
+          <router-link
+            to="/admin"
+            @click="showPosMobileMenu = false"
+            class="w-full px-4 py-3 rounded-2xl bg-gray-100 border border-gray-200 text-gray-700 font-extrabold text-sm flex items-center justify-between"
+          >
+            <span>⚙️ Trang Quản Trị Chủ Quán</span>
+            <span>→</span>
+          </router-link>
+
+          <button
+            type="button"
+            @click="showPosMobileMenu = false; handlePosLogout()"
+            class="w-full px-4 py-3 rounded-2xl bg-red-50 border border-red-200 text-red-600 font-extrabold text-sm flex items-center justify-center gap-2 mt-1"
+          >
+            <span>🚪</span>
+            <span>Đăng Xuất Khỏi POS</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1024,6 +1108,7 @@ const tempSelection = ref({
 })
 
 const isMobileCartOpen = ref(false)
+const showPosMobileMenu = ref(false)
 const isCheckingOut = ref(false)
 const checkoutRequestId = ref('')
 const isSavingBank = ref(false)

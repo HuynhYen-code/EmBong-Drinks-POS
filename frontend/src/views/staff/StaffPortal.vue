@@ -1,30 +1,30 @@
 <template>
   <div class="min-h-dvh flex flex-col bg-surface text-textmain font-sans pb-20 sm:pb-6">
     <!-- Top Header -->
-    <header class="bg-white border-b border-gray-200 px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-2xs">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <img src="/logo.jpg" alt="Em Bông" class="h-10 w-auto rounded-xl object-contain shrink-0" />
+    <header class="bg-white border-b border-gray-200 px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-30 shadow-2xs">
+      <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <img src="/logo.jpg" alt="Em Bông" class="h-9 sm:h-10 w-auto rounded-xl object-contain shrink-0" />
         <div class="min-w-0">
           <div class="font-extrabold text-sm sm:text-base text-textmain truncate">
             {{ employee?.full_name || 'Nhân viên' }}
           </div>
-          <div class="text-[11px] font-bold text-gray-500 flex items-center gap-1.5">
-            <span class="px-1.5 py-0.2 rounded bg-brand-100 text-brand-700">{{ employee?.primary_branch_code || 'CN1' }}</span>
-            <span>{{ employeeRoleLabel }}</span>
+          <div class="text-[11px] font-bold text-gray-500 flex items-center gap-1.5 truncate">
+            <span class="px-1.5 py-0.2 rounded bg-brand-100 text-brand-700 shrink-0">{{ employee?.primary_branch_code || 'CN1' }}</span>
+            <span class="truncate">{{ employeeRoleLabel }}</span>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           @click="goToPos"
-          class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-xs shadow-2xs"
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-xs shadow-2xs whitespace-nowrap"
         >
           🍹 Mở POS
         </button>
         <button
           @click="logout"
-          class="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100"
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100 whitespace-nowrap"
         >
           Thoát
         </button>
@@ -86,11 +86,11 @@
       <template v-if="activeTab === 'attendance'">
         <!-- A. ĐANG TRONG CA -> FORM ĐÓNG CA & CHI RÚT KÉT -->
         <template v-if="todayData.active_open_shift">
-          <div class="bg-gradient-to-r from-emerald-600 to-brand-600 text-white rounded-3xl p-5 shadow-md space-y-3">
-            <div class="flex items-start justify-between gap-2">
-              <div>
+          <div class="bg-gradient-to-r from-emerald-600 to-brand-600 text-white rounded-3xl p-4 sm:p-5 shadow-md space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2.5">
+              <div class="min-w-0">
                 <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-extrabold">🟢 ĐANG TRONG CA LÀM VIỆC</span>
-                <h2 class="text-xl font-black mt-2">
+                <h2 class="text-lg sm:text-xl font-black mt-2 leading-snug">
                   {{ todayData.active_open_shift.branch_name }} · {{ todayData.active_open_shift.shift_name || 'Ca làm việc' }}
                 </h2>
                 <p class="text-xs text-emerald-100 font-semibold mt-0.5">
@@ -99,33 +99,33 @@
               </div>
               <button
                 @click="goToPos"
-                class="px-3.5 py-2 rounded-xl bg-white text-brand-700 font-black text-xs shadow-sm shrink-0"
+                class="px-3.5 py-2 rounded-xl bg-white text-brand-700 font-black text-xs shadow-sm shrink-0 whitespace-nowrap"
               >
                 🍹 Bán Hàng POS →
               </button>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/20 text-xs">
-              <div>
-                <div class="text-emerald-100">Đầu két đã báo</div>
-                <div class="font-black text-sm">{{ formatPrice(todayData.active_open_shift.open_cash) }}</div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/20 text-[10px] sm:text-xs">
+              <div class="min-w-0">
+                <div class="text-emerald-100 truncate">Đầu két đã báo</div>
+                <div class="font-black text-xs sm:text-sm break-words">{{ formatPrice(todayData.active_open_shift.open_cash) }}</div>
               </div>
-              <div>
-                <div class="text-emerald-100">Ly 700ml đầu ca</div>
-                <div class="font-black text-sm">{{ todayData.active_open_shift.open_cup_small }} ly</div>
+              <div class="min-w-0">
+                <div class="text-emerald-100 truncate">Ly 700ml đầu ca</div>
+                <div class="font-black text-xs sm:text-sm">{{ todayData.active_open_shift.open_cup_small }} ly</div>
               </div>
-              <div>
-                <div class="text-emerald-100">Ly 1000ml đầu ca</div>
-                <div class="font-black text-sm">{{ todayData.active_open_shift.open_cup_large }} ly</div>
+              <div class="min-w-0">
+                <div class="text-emerald-100 truncate">Ly 1000ml đầu ca</div>
+                <div class="font-black text-xs sm:text-sm">{{ todayData.active_open_shift.open_cup_large }} ly</div>
               </div>
             </div>
           </div>
 
           <!-- Ghi khoản chi rút két trong ca -->
           <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-extrabold text-sm text-textmain">💸 Chi Rút Két Trong Ca (Mua đá, chanh, sữa...)</h3>
-              <button @click="showExpenseForm = !showExpenseForm" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold">
+              <button @click="showExpenseForm = !showExpenseForm" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold shrink-0 whitespace-nowrap">
                 {{ showExpenseForm ? 'Đóng' : '+ Thêm khoản chi' }}
               </button>
             </div>
@@ -155,15 +155,15 @@
 
           <!-- Ghi nhận châm thêm ly giữa ca -->
           <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
                 <h3 class="font-extrabold text-sm text-textmain">🥤 Châm Thêm Ly Giữa Ca (Khi khui cây ly mới)</h3>
                 <p class="text-[11px] font-semibold text-gray-500">
                   Đã ghi giữa ca: <strong class="text-sky-700">{{ midShiftRestockSummary.small }} ly 700ml</strong> ·
                   <strong class="text-sky-700">{{ midShiftRestockSummary.large }} ly 1000ml</strong>
                 </p>
               </div>
-              <button @click="showRestockForm = !showRestockForm" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-xs font-extrabold shrink-0">
+              <button @click="showRestockForm = !showRestockForm" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-xs font-extrabold shrink-0 whitespace-nowrap">
                 {{ showRestockForm ? 'Đóng' : '+ Châm thêm ly' }}
               </button>
             </div>
@@ -174,20 +174,20 @@
                   <label class="block text-[11px] font-bold text-gray-600">Ly 700ml thêm</label>
                   <input v-model.number="restockForm.restocked_small" type="number" min="0" placeholder="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-black" />
                   <div class="flex gap-1.5">
-                    <button v-for="q in [25, 50, 100]" :key="'s-'+q" type="button" @click="addQuickRestock('small', q)" class="px-2.5 py-1 rounded-lg bg-white border border-sky-200 text-sky-700 text-[11px] font-extrabold hover:bg-sky-100">+{{ q }}</button>
+                    <button v-for="q in [25, 50, 100]" :key="'s-'+q" type="button" @click="addQuickRestock('small', q)" class="flex-1 py-1.5 rounded-lg bg-white border border-sky-200 text-sky-700 text-[11px] font-extrabold hover:bg-sky-100">+{{ q }}</button>
                   </div>
                 </div>
                 <div class="p-2.5 rounded-2xl bg-sky-50/50 border border-sky-100 space-y-1.5">
                   <label class="block text-[11px] font-bold text-gray-600">Ly 1000ml thêm</label>
                   <input v-model.number="restockForm.restocked_large" type="number" min="0" placeholder="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-black" />
                   <div class="flex gap-1.5">
-                    <button v-for="q in [25, 50, 100]" :key="'l-'+q" type="button" @click="addQuickRestock('large', q)" class="px-2.5 py-1 rounded-lg bg-white border border-sky-200 text-sky-700 text-[11px] font-extrabold hover:bg-sky-100">+{{ q }}</button>
+                    <button v-for="q in [25, 50, 100]" :key="'l-'+q" type="button" @click="addQuickRestock('large', q)" class="flex-1 py-1.5 rounded-lg bg-white border border-sky-200 text-sky-700 text-[11px] font-extrabold hover:bg-sky-100">+{{ q }}</button>
                   </div>
                 </div>
               </div>
-              <div class="flex gap-2">
-                <input v-model="restockForm.note" type="text" placeholder="Ghi chú (VD: Khui 1 cây 700ml)..." class="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium" />
-                <button @click="submitShiftRestock" :disabled="isSavingRestock" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shrink-0 disabled:opacity-50">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input v-model="restockForm.note" type="text" placeholder="Ghi chú (VD: Khui 1 cây 700ml)..." class="flex-1 min-w-0 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium" />
+                <button @click="submitShiftRestock" :disabled="isSavingRestock" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shrink-0 disabled:opacity-50 whitespace-nowrap">
                   {{ isSavingRestock ? 'Đang lưu...' : 'Lưu châm ly' }}
                 </button>
               </div>
@@ -804,21 +804,21 @@
     </main>
 
     <!-- Bottom Mobile Tab Bar -->
-    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 grid grid-cols-5 h-16 z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 grid grid-cols-5 min-h-16 h-auto py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
       <button
         v-for="tab in tabs"
         :key="'mob-' + tab.id"
         @click="switchTab(tab.id)"
         :class="[
-          'flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold transition relative',
+          'flex flex-col items-center justify-center gap-0.5 min-w-0 px-0.5 text-[10px] font-extrabold transition relative rounded-xl mx-0.5',
           activeTab === tab.id ? 'text-brand-600 bg-brand-50/70' : 'text-gray-500'
         ]"
       >
         <span class="text-lg leading-none">{{ tab.icon }}</span>
-        <span>{{ tab.shortLabel }}</span>
+        <span class="truncate max-w-full leading-tight">{{ tab.shortLabel }}</span>
         <span
           v-if="tab.id === 'warnings' && (todayData.unacknowledged_warnings_count || 0) > 0"
-          class="absolute top-1.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center"
+          class="absolute top-1 left-1/2 translate-x-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center shadow-2xs"
         >
           {{ todayData.unacknowledged_warnings_count }}
         </span>
@@ -830,7 +830,7 @@
       v-if="discrepancyModal"
       class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
     >
-      <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 border-2 border-amber-300">
+      <div class="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4 border-2 border-amber-300">
         <div class="flex items-start gap-3">
           <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl shrink-0">
             ⚠️
