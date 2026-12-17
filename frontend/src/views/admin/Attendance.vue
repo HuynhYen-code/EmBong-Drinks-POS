@@ -35,13 +35,13 @@
         </div>
         <div>
           <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Trạng thái</label>
-          <select v-model="filters.status" @change="fetchAttendances" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold">
+          <select v-model="filters.status" @change="fetchAttendances" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold">
             <option value="all">Tất cả</option>
-            <option value="flagged">🚨 Có cảnh báo (Cần duyệt)</option>
-            <option value="open">🟢 Đang mở ca</option>
-            <option value="completed">✓ Hợp lệ</option>
-            <option value="approved">✅ Đã duyệt</option>
-            <option value="rejected">❌ Từ chối</option>
+            <option value="flagged">Có cảnh báo (Cần duyệt)</option>
+            <option value="open">Đang mở ca</option>
+            <option value="completed">Hợp lệ</option>
+            <option value="approved">Đã duyệt</option>
+            <option value="rejected">Từ chối</option>
           </select>
         </div>
       </div>
@@ -113,14 +113,14 @@
                 </span>
               </div>
 
-              <div class="text-xs font-semibold text-gray-600 flex flex-wrap gap-x-3 gap-y-1">
-                <span>🕒 Vào: <strong>{{ att.checkin_at.slice(11, 16) }}</strong></span>
+              <div class="text-xs font-medium text-gray-600 flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+                <span class="inline-flex items-center gap-1"><Clock class="w-3.5 h-3.5 text-gray-400" /> Vào: <strong>{{ att.checkin_at.slice(11, 16) }}</strong></span>
                 <span>→ Ra: <strong>{{ att.checkout_at ? att.checkout_at.slice(11, 16) : 'Chưa kết ca' }}</strong></span>
                 <span v-if="att.checkout_at">
-                  ⏱ Tính lương: <strong class="text-brand-600">{{ att.payable_minutes }}p</strong>
+                  Tính lương: <strong class="text-brand-600">{{ att.payable_minutes }}p</strong>
                   <span class="text-gray-400"> (Thực tế {{ att.actual_minutes }}p)</span>
                 </span>
-                <span>💵 Đầu két: <strong>{{ formatPrice(att.open_cash) }}</strong></span>
+                <span class="inline-flex items-center gap-1"><Banknote class="w-3.5 h-3.5 text-gray-400" /> Đầu két: <strong>{{ formatPrice(att.open_cash) }}</strong></span>
                 <span v-if="att.close_cash !== null">→ Cuối két: <strong>{{ formatPrice(att.close_cash) }}</strong></span>
               </div>
 
@@ -152,17 +152,19 @@
             <div class="flex items-center gap-1.5">
               <button
                 @click="openDetailModal(att)"
-                class="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-extrabold text-xs"
+                class="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-semibold text-xs inline-flex items-center gap-1.5"
               >
-                🔍 Chi tiết & Duyệt
+                <Search class="w-3.5 h-3.5" />
+                <span>Chi tiết &amp; Duyệt</span>
               </button>
               <button
                 v-if="att.status === 'flagged' || att.status === 'completed'"
                 @click="quickApprove(att)"
                 :disabled="quickApprovingId === att.id"
-                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs disabled:opacity-50"
+                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs disabled:opacity-50 inline-flex items-center gap-1"
               >
-                {{ quickApprovingId === att.id ? 'Đang duyệt...' : '✓ Duyệt' }}
+                <Check class="w-3.5 h-3.5" />
+                <span>{{ quickApprovingId === att.id ? 'Đang duyệt...' : 'Duyệt' }}</span>
               </button>
             </div>
           </div>
@@ -183,16 +185,18 @@
               <span v-if="selectedAtt.is_co_worker" class="ml-1 text-blue-600 font-bold">(Làm cùng ca với nhân viên khác)</span>
             </p>
           </div>
-          <button @click="selectedAtt = null" class="w-9 h-9 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
+          <button @click="selectedAtt = null" class="w-9 h-9 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-5 overflow-y-auto">
           <!-- 1. Ảnh Đầu Ca & Cuối Ca -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200/80 space-y-2">
-              <div class="flex items-center justify-between text-xs font-extrabold text-gray-700">
-                <span>🟢 BÁO CÁO ĐẦU CA ({{ selectedAtt.checkin_at.slice(11, 16) }})</span>
-                <span v-if="selectedAtt.open_distance_m !== null" class="text-emerald-700">📍 {{ selectedAtt.open_distance_m }}m</span>
+              <div class="flex items-center justify-between text-xs font-bold text-gray-700">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> BÁO CÁO ĐẦU CA ({{ selectedAtt.checkin_at.slice(11, 16) }})</span>
+                <span v-if="selectedAtt.open_distance_m !== null" class="text-emerald-700 inline-flex items-center gap-1"><MapPin class="w-3 h-3" /> {{ selectedAtt.open_distance_m }}m</span>
               </div>
               <img
                 v-if="selectedAtt.open_photo_url"
@@ -200,20 +204,20 @@
                 @click="zoomPhoto = selectedAtt.open_photo_url"
                 class="w-full h-48 object-cover rounded-xl cursor-pointer border border-gray-200"
               />
-              <div class="text-xs space-y-1 font-semibold text-gray-700">
-                <div>💵 Tiền đầu két: <strong>{{ formatPrice(selectedAtt.open_cash) }}</strong></div>
-                <div>🥤 Ly đầu ca: <strong>700ml: {{ selectedAtt.open_cup_small }}</strong> | <strong>1000ml: {{ selectedAtt.open_cup_large }}</strong></div>
+              <div class="text-xs space-y-1 font-medium text-gray-700 tabular-nums">
+                <div class="inline-flex items-center gap-1.5"><Banknote class="w-3.5 h-3.5 text-gray-400" /> Tiền đầu két: <strong>{{ formatPrice(selectedAtt.open_cash) }}</strong></div>
+                <div class="flex items-center gap-1.5"><CupSoda class="w-3.5 h-3.5 text-gray-400" /> Ly đầu ca: <strong>700ml: {{ selectedAtt.open_cup_small }}</strong> | <strong>1000ml: {{ selectedAtt.open_cup_large }}</strong></div>
                 <div v-if="selectedAtt.handover_cash_diff !== null" :class="selectedAtt.handover_cash_diff === 0 ? 'text-emerald-600' : 'text-red-600'">
-                  🔄 Bàn giao từ ca trước: Tiền lệch {{ formatPrice(selectedAtt.handover_cash_diff) }}, Ly lệch ({{ selectedAtt.handover_cup_small_diff }} / {{ selectedAtt.handover_cup_large_diff }})
+                  Bàn giao từ ca trước: Tiền lệch {{ formatPrice(selectedAtt.handover_cash_diff) }}, Ly lệch ({{ selectedAtt.handover_cup_small_diff }} / {{ selectedAtt.handover_cup_large_diff }})
                 </div>
-                <div v-if="selectedAtt.open_note" class="italic text-gray-500">📝 {{ selectedAtt.open_note }}</div>
+                <div v-if="selectedAtt.open_note" class="italic text-gray-500 inline-flex items-center gap-1"><FileText class="w-3 h-3" /> {{ selectedAtt.open_note }}</div>
               </div>
             </div>
 
             <div class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200/80 space-y-2">
-              <div class="flex items-center justify-between text-xs font-extrabold text-gray-700">
-                <span>🔴 BÁO CÁO CUỐI CA ({{ selectedAtt.checkout_at ? selectedAtt.checkout_at.slice(11, 16) : 'Chưa đóng' }})</span>
-                <span v-if="selectedAtt.close_distance_m !== null" class="text-emerald-700">📍 {{ selectedAtt.close_distance_m }}m</span>
+              <div class="flex items-center justify-between text-xs font-bold text-gray-700">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span> BÁO CÁO CUỐI CA ({{ selectedAtt.checkout_at ? selectedAtt.checkout_at.slice(11, 16) : 'Chưa đóng' }})</span>
+                <span v-if="selectedAtt.close_distance_m !== null" class="text-emerald-700 inline-flex items-center gap-1"><MapPin class="w-3 h-3" /> {{ selectedAtt.close_distance_m }}m</span>
               </div>
               <img
                 v-if="selectedAtt.close_photo_url"
@@ -221,14 +225,14 @@
                 @click="zoomPhoto = selectedAtt.close_photo_url"
                 class="w-full h-48 object-cover rounded-xl cursor-pointer border border-gray-200"
               />
-              <div v-else class="h-48 rounded-xl bg-gray-100 flex items-center justify-center text-xs text-gray-400 font-bold">
+              <div v-else class="h-48 rounded-xl bg-gray-100 flex items-center justify-center text-xs text-gray-400 font-semibold">
                 Chưa có ảnh cuối ca
               </div>
-              <div v-if="selectedAtt.checkout_at" class="text-xs space-y-1 font-semibold text-gray-700">
-                <div>💵 Tiền cuối két: <strong>{{ formatPrice(selectedAtt.close_cash) }}</strong></div>
-                <div>🥤 Ly cuối ca: <strong>700ml: {{ selectedAtt.close_cup_small }}</strong> (+châm {{ selectedAtt.restocked_cup_small }}) | <strong>1000ml: {{ selectedAtt.close_cup_large }}</strong> (+châm {{ selectedAtt.restocked_cup_large }})</div>
+              <div v-if="selectedAtt.checkout_at" class="text-xs space-y-1 font-medium text-gray-700 tabular-nums">
+                <div class="inline-flex items-center gap-1.5"><Banknote class="w-3.5 h-3.5 text-gray-400" /> Tiền cuối két: <strong>{{ formatPrice(selectedAtt.close_cash) }}</strong></div>
+                <div class="flex items-center gap-1.5"><CupSoda class="w-3.5 h-3.5 text-gray-400" /> Ly cuối ca: <strong>700ml: {{ selectedAtt.close_cup_small }}</strong> (+châm {{ selectedAtt.restocked_cup_small }}) | <strong>1000ml: {{ selectedAtt.close_cup_large }}</strong> (+châm {{ selectedAtt.restocked_cup_large }})</div>
                 <div v-if="selectedAtt.cup_restocks && selectedAtt.cup_restocks.length > 0" class="p-2 rounded-xl bg-sky-50 border border-sky-100 text-[11px] space-y-0.5">
-                  <div class="font-bold text-sky-800">🥤 Nhật ký châm ly giữa ca ({{ selectedAtt.cup_restocks.length }} lượt):</div>
+                  <div class="font-bold text-sky-800 inline-flex items-center gap-1"><CupSoda class="w-3.5 h-3.5" /> Nhật ký châm ly giữa ca ({{ selectedAtt.cup_restocks.length }} lượt):</div>
                   <div v-for="rs in selectedAtt.cup_restocks" :key="rs.id" class="text-sky-700">
                     • {{ rs.time }}:
                     <span v-if="rs.restocked_small > 0">+{{ rs.restocked_small }} ly 700ml</span>
@@ -237,14 +241,17 @@
                     <span v-if="rs.note"> ({{ rs.note }})</span>
                   </div>
                 </div>
-                <div v-if="selectedAtt.close_note" class="italic text-gray-500">📝 {{ selectedAtt.close_note }}</div>
+                <div v-if="selectedAtt.close_note" class="italic text-gray-500 inline-flex items-center gap-1"><FileText class="w-3 h-3" /> {{ selectedAtt.close_note }}</div>
               </div>
             </div>
           </div>
 
           <!-- 2. Đối soát chéo với POS -->
           <div v-if="selectedAtt.checkout_at && !selectedAtt.is_co_worker" class="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2 text-xs">
-            <div class="font-extrabold text-blue-900 uppercase">📊 Đối Soát Tự Động Với POS Trong Ca ({{ selectedAtt.pos_order_count }} đơn)</div>
+            <div class="font-bold text-blue-900 uppercase inline-flex items-center gap-1.5">
+              <BarChart3 class="w-4 h-4 shrink-0" />
+              <span>Đối Soát Tự Động Với POS Trong Ca ({{ selectedAtt.pos_order_count }} đơn)</span>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div class="bg-white p-3 rounded-xl border border-blue-100 space-y-1">
                 <div class="font-bold text-gray-500">Tiền Két</div>
@@ -263,7 +270,7 @@
           <!-- 3. Checklist Nguyên Liệu & Chi Tiêu Trong Ca -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div class="p-3.5 rounded-2xl bg-surface border border-gray-200/80 space-y-2">
-              <div class="font-extrabold text-gray-700">📦 Kiểm Tra Nguyên Liệu (Cuối ca / Đầu ca)</div>
+              <div class="font-bold text-gray-700 inline-flex items-center gap-1.5"><Package class="w-4 h-4 text-gray-500" /> Kiểm Tra Nguyên Liệu (Cuối ca / Đầu ca)</div>
               <div class="space-y-1 max-h-40 overflow-y-auto">
                 <div
                   v-for="(chk, idx) in (selectedAtt.close_checklist?.length ? selectedAtt.close_checklist : selectedAtt.open_checklist)"
@@ -279,7 +286,7 @@
             </div>
 
             <div class="p-3.5 rounded-2xl bg-surface border border-gray-200/80 space-y-2">
-              <div class="font-extrabold text-gray-700">💸 Khoản Chi Rút Két Trong Ca</div>
+              <div class="font-bold text-gray-700 inline-flex items-center gap-1.5"><Wallet class="w-4 h-4 text-amber-600" /> Khoản Chi Rút Két Trong Ca</div>
               <div v-if="!selectedAtt.expenses || selectedAtt.expenses.length === 0" class="text-gray-400 italic py-4 text-center">
                 Không có khoản chi nào trong ca
               </div>
@@ -296,8 +303,8 @@
           <div class="p-4 rounded-2xl bg-brand-50/70 border border-brand-200 space-y-3">
             <div v-if="!selectedAtt.checkout_at" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div class="text-xs font-bold text-amber-900">
-                ⚠️ Nhân viên chưa bấm kết ca trên điện thoại.
-                <span v-if="selectedAtt.status !== 'open'" class="block text-red-600 font-extrabold mt-0.5">
+                <span class="inline-flex items-center gap-1"><AlertTriangle class="w-3.5 h-3.5 shrink-0" /> Nhân viên chưa bấm kết ca trên điện thoại.</span>
+                <span v-if="selectedAtt.status !== 'open'" class="block text-red-600 font-bold mt-0.5">
                   Ca này đang bị chuyển khỏi trạng thái "Đang mở ca", nhân viên sẽ không thấy nút Kết ca nếu không mở lại!
                 </span>
               </div>
@@ -306,17 +313,18 @@
                 type="button"
                 @click="reopenShift(selectedAtt)"
                 :disabled="isSavingAtt"
-                class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shrink-0 shadow-xs disabled:opacity-50"
+                class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shrink-0 shadow-xs disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                {{ isSavingAtt ? 'Đang xử lý...' : '🔄 Chuyển về Đang mở ca (để NV kết ca)' }}
+                <RotateCcw class="w-3.5 h-3.5" />
+                <span>{{ isSavingAtt ? 'Đang xử lý...' : 'Chuyển về Đang mở ca (để NV kết ca)' }}</span>
               </button>
             </div>
 
-            <div class="font-extrabold text-sm text-brand-800">✅ Duyệt Giờ Tính Lương & Trạng Thái</div>
+            <div class="font-bold text-sm text-brand-800 inline-flex items-center gap-1.5"><CheckCircle2 class="w-4 h-4" /> Duyệt Giờ Tính Lương &amp; Trạng Thái</div>
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label class="block text-[11px] font-bold text-gray-600 mb-1">Số phút tính lương</label>
-                <input v-model.number="reviewForm.payable_minutes" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-black" />
+                <input v-model.number="reviewForm.payable_minutes" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
                 <div class="text-[10px] text-gray-500 mt-0.5">Thực tế: {{ selectedAtt.actual_minutes }}p (OT: {{ selectedAtt.overtime_minutes }}p)</div>
               </div>
               <div>
@@ -325,33 +333,35 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-gray-600 mb-1">Trạng thái duyệt</label>
-                <select v-model="reviewForm.status" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold">
-                  <option value="open">🟢 Đang mở ca (chưa kết ca)</option>
-                  <option value="approved">✅ Đã duyệt</option>
-                  <option value="completed">✓ Hợp lệ</option>
-                  <option value="flagged">🚨 Giữ cờ kiểm tra</option>
-                  <option value="rejected">❌ Từ chối (0đ)</option>
+                <select v-model="reviewForm.status" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-semibold">
+                  <option value="open">Đang mở ca (chưa kết ca)</option>
+                  <option value="approved">Đã duyệt</option>
+                  <option value="completed">Hợp lệ</option>
+                  <option value="flagged">Giữ cờ kiểm tra</option>
+                  <option value="rejected">Từ chối (0đ)</option>
                 </select>
               </div>
               <div class="flex flex-col justify-center bg-white px-3 py-2 rounded-xl border border-brand-200">
                 <span class="text-[10px] font-bold text-gray-400 uppercase">Lương ca sau duyệt</span>
-                <span class="text-lg font-black text-brand-600">
+                <span class="text-lg font-bold text-brand-600 tabular-nums">
                   {{ formatPrice((reviewForm.status === 'rejected' || reviewForm.status === 'open') ? 0 : Math.round((reviewForm.payable_minutes / 60) * reviewForm.hourly_rate_snapshot)) }}
                 </span>
               </div>
             </div>
-            <input v-model="reviewForm.admin_note" type="text" placeholder="Ghi chú duyệt của Chủ quán (VD: Duyệt OT 20 phút dọn quán...)" class="w-full px-3.5 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold" />
+            <input v-model="reviewForm.admin_note" type="text" placeholder="Ghi chú duyệt của Chủ quán (VD: Duyệt OT 20 phút dọn quán...)" class="w-full px-3.5 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium" />
           </div>
         </div>
 
         <div class="p-4 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-between gap-2 shrink-0">
-          <button @click="deleteAttendance(selectedAtt.id)" :disabled="isSavingAtt" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100 disabled:opacity-50">
-            🗑 Xóa bản ghi
+          <button @click="deleteAttendance(selectedAtt.id)" :disabled="isSavingAtt" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-semibold text-xs hover:bg-red-100 disabled:opacity-50 inline-flex items-center gap-1.5">
+            <Trash2 class="w-3.5 h-3.5" />
+            <span>Xóa bản ghi</span>
           </button>
           <div class="flex gap-2">
-            <button @click="selectedAtt = null" class="px-4 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm text-gray-600">Đóng</button>
-            <button @click="saveReview" :disabled="isSavingAtt" class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm disabled:opacity-50">
-              {{ isSavingAtt ? 'Đang lưu...' : '💾 Lưu & Duyệt Ca' }}
+            <button @click="selectedAtt = null" class="px-4 py-2 rounded-xl bg-white border border-gray-200 font-semibold text-sm text-gray-600">Đóng</button>
+            <button @click="saveReview" :disabled="isSavingAtt" class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm disabled:opacity-50 inline-flex items-center gap-1.5">
+              <Check class="w-4 h-4" />
+              <span>{{ isSavingAtt ? 'Đang lưu...' : 'Lưu & Duyệt Ca' }}</span>
             </button>
           </div>
         </div>
@@ -361,7 +371,7 @@
     <!-- Modal Nhập Chấm Công Thủ Công -->
     <div v-if="showManualModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
       <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
-        <h3 class="font-extrabold text-lg text-textmain">✍️ Nhập Bù Ca Chấm Công</h3>
+        <h3 class="font-bold text-lg text-textmain">Nhập Bù Ca Chấm Công</h3>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-gray-500 mb-1">Chi nhánh</label>
@@ -414,6 +424,23 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import {
+  Clock,
+  Banknote,
+  Search,
+  Check,
+  X,
+  MapPin,
+  CupSoda,
+  FileText,
+  BarChart3,
+  Package,
+  Wallet,
+  AlertTriangle,
+  RotateCcw,
+  CheckCircle2,
+  Trash2
+} from 'lucide-vue-next'
 import { getTodayVN, addDaysStr, formatDateVN, formatPrice, showToast } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { branches, shiftTemplates, selectedAdminBranchId, loadBranches } from '../../utils/branchStore'
@@ -442,11 +469,11 @@ const openCount = computed(() => attendances.value.filter(a => a.status === 'ope
 const totalPaySum = computed(() => attendances.value.reduce((s, a) => s + (Number(a.calculated_pay) || 0), 0))
 
 const statusLabel = (st) => ({
-  open: '🟢 Đang mở ca',
-  completed: '✓ Hợp lệ',
-  flagged: '🚨 Cần duyệt',
-  approved: '✅ Đã duyệt',
-  rejected: '❌ Từ chối'
+  open: 'Đang mở ca',
+  completed: 'Hợp lệ',
+  flagged: 'Cần duyệt',
+  approved: 'Đã duyệt',
+  rejected: 'Từ chối'
 }[st] || st)
 
 const statusBadgeClass = (st) => ({
@@ -458,19 +485,19 @@ const statusBadgeClass = (st) => ({
 }[st] || 'bg-gray-100 text-gray-600')
 
 const flagLabel = (fl) => ({
-  outside_gps: '📍 Ngoài GPS',
-  gps_denied: '📍 Không bật GPS',
-  file_fallback: '📎 Ảnh từ tệp',
-  late_checkin: '⏰ Đi trễ',
-  early_leave: '🏃 Về sớm',
-  late_checkout_ot: '⏳ Đóng ca trễ OT',
-  unscheduled_shift: '📅 Ngoài lịch xếp',
-  handover_mismatch: '🔄 Lệch bàn giao ca trước',
-  cash_mismatch: '💵 Lệch tiền két POS',
-  cup_mismatch: '🥤 Lệch ly POS',
-  low_stock_alert: '📦 Nguyên liệu thiếu/hư',
-  recounted_after_warning: '🔍 Đã kiểm đếm lại sau cảnh báo',
-  manual_entry: '✍️ Nhập thủ công'
+  outside_gps: 'Ngoài GPS',
+  gps_denied: 'Không bật GPS',
+  file_fallback: 'Ảnh từ tệp',
+  late_checkin: 'Đi trễ',
+  early_leave: 'Về sớm',
+  late_checkout_ot: 'Đóng ca trễ OT',
+  unscheduled_shift: 'Ngoài lịch xếp',
+  handover_mismatch: 'Lệch bàn giao ca trước',
+  cash_mismatch: 'Lệch tiền két POS',
+  cup_mismatch: 'Lệch ly POS',
+  low_stock_alert: 'Nguyên liệu thiếu/hư',
+  recounted_after_warning: 'Đã kiểm đếm lại sau cảnh báo',
+  manual_entry: 'Nhập thủ công'
 }[fl] || fl)
 
 const checklistStatusLabel = (st) => ({

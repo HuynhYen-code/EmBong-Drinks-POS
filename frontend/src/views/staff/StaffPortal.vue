@@ -18,15 +18,17 @@
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           @click="goToPos"
-          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-xs shadow-2xs whitespace-nowrap"
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs shadow-2xs whitespace-nowrap inline-flex items-center gap-1.5"
         >
-          🍹 Mở POS
+          <Store class="w-3.5 h-3.5 shrink-0" />
+          <span>Mở POS</span>
         </button>
         <button
           @click="logout"
-          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100 whitespace-nowrap"
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-red-50 text-red-600 font-semibold text-xs hover:bg-red-100 whitespace-nowrap inline-flex items-center gap-1"
         >
-          Thoát
+          <LogOut class="w-3.5 h-3.5 shrink-0" />
+          <span>Thoát</span>
         </button>
       </div>
     </header>
@@ -39,15 +41,15 @@
           :key="tab.id"
           @click="switchTab(tab.id)"
           :class="[
-            'px-4 py-2 rounded-xl text-sm font-extrabold transition flex items-center gap-1.5 relative',
+            'px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 relative',
             activeTab === tab.id ? 'bg-brand-500 text-white shadow-2xs' : 'text-gray-600 hover:bg-gray-50'
           ]"
         >
-          <span>{{ tab.icon }}</span>
+          <component :is="tab.icon" class="w-4 h-4 shrink-0" />
           <span>{{ tab.label }}</span>
           <span
             v-if="tab.id === 'warnings' && (todayData.unacknowledged_warnings_count || 0) > 0"
-            class="ml-0.5 px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black leading-tight"
+            class="ml-0.5 px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-bold leading-tight"
           >
             {{ todayData.unacknowledged_warnings_count }}
           </span>
@@ -63,12 +65,14 @@
         class="bg-red-50 border-2 border-red-200 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
       >
         <div class="flex items-center gap-2.5">
-          <span class="text-2xl leading-none">⚠️</span>
+          <div class="w-9 h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+            <AlertTriangle class="w-5 h-5" />
+          </div>
           <div>
-            <div class="text-xs sm:text-sm font-black text-red-800">
+            <div class="text-xs sm:text-sm font-bold text-red-800">
               Bạn có {{ todayData.unacknowledged_warnings_count }} biên bản cảnh báo / phạt chưa xác nhận!
             </div>
-            <div class="text-[11px] font-semibold text-red-600">
+            <div class="text-[11px] font-medium text-red-600">
               Vui lòng mở mục Biên Bản để xem nội dung và bấm xác nhận đã đọc.
             </div>
           </div>
@@ -76,9 +80,9 @@
         <button
           type="button"
           @click="switchTab('warnings')"
-          class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shrink-0 transition"
+          class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shrink-0 transition"
         >
-          Xem & Xác nhận →
+          Xem &amp; Xác nhận →
         </button>
       </div>
 
@@ -89,34 +93,38 @@
           <div class="bg-gradient-to-r from-emerald-600 to-brand-600 text-white rounded-3xl p-4 sm:p-5 shadow-md space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-2.5">
               <div class="min-w-0">
-                <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-extrabold">🟢 ĐANG TRONG CA LÀM VIỆC</span>
-                <h2 class="text-lg sm:text-xl font-black mt-2 leading-snug">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold">
+                  <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+                  <span>ĐANG TRONG CA LÀM VIỆC</span>
+                </span>
+                <h2 class="text-lg sm:text-xl font-bold mt-2 leading-snug">
                   {{ todayData.active_open_shift.branch_name }} · {{ todayData.active_open_shift.shift_name || 'Ca làm việc' }}
                 </h2>
-                <p class="text-xs text-emerald-100 font-semibold mt-0.5">
+                <p class="text-xs text-emerald-100 font-medium mt-0.5">
                   Đã mở ca lúc {{ todayData.active_open_shift.checkin_at.slice(11, 16) }} ({{ formatDateVN(todayData.active_open_shift.work_date) }})
                 </p>
               </div>
               <button
                 @click="goToPos"
-                class="px-3.5 py-2 rounded-xl bg-white text-brand-700 font-black text-xs shadow-sm shrink-0 whitespace-nowrap"
+                class="px-3.5 py-2 rounded-xl bg-white text-brand-700 font-bold text-xs shadow-sm shrink-0 whitespace-nowrap inline-flex items-center gap-1.5"
               >
-                🍹 Bán Hàng POS →
+                <Store class="w-3.5 h-3.5 shrink-0" />
+                <span>Bán Hàng POS</span>
               </button>
             </div>
 
             <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/20 text-[10px] sm:text-xs">
               <div class="min-w-0">
                 <div class="text-emerald-100 truncate">Đầu két đã báo</div>
-                <div class="font-black text-xs sm:text-sm break-words">{{ formatPrice(todayData.active_open_shift.open_cash) }}</div>
+                <div class="font-bold text-xs sm:text-sm break-words tabular-nums">{{ formatPrice(todayData.active_open_shift.open_cash) }}</div>
               </div>
               <div class="min-w-0">
                 <div class="text-emerald-100 truncate">Ly 700ml đầu ca</div>
-                <div class="font-black text-xs sm:text-sm">{{ todayData.active_open_shift.open_cup_small }} ly</div>
+                <div class="font-bold text-xs sm:text-sm tabular-nums">{{ todayData.active_open_shift.open_cup_small }} ly</div>
               </div>
               <div class="min-w-0">
                 <div class="text-emerald-100 truncate">Ly 1000ml đầu ca</div>
-                <div class="font-black text-xs sm:text-sm">{{ todayData.active_open_shift.open_cup_large }} ly</div>
+                <div class="font-bold text-xs sm:text-sm tabular-nums">{{ todayData.active_open_shift.open_cup_large }} ly</div>
               </div>
             </div>
           </div>
@@ -124,7 +132,10 @@
           <!-- Ghi khoản chi rút két trong ca -->
           <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-extrabold text-sm text-textmain">💸 Chi Rút Két Trong Ca (Mua đá, chanh, sữa...)</h3>
+              <h3 class="font-bold text-sm text-textmain inline-flex items-center gap-2">
+                <Wallet class="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Chi Rút Két Trong Ca (Mua đá, chanh, sữa...)</span>
+              </h3>
               <button @click="showExpenseForm = !showExpenseForm" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold shrink-0 whitespace-nowrap">
                 {{ showExpenseForm ? 'Đóng' : '+ Thêm khoản chi' }}
               </button>
@@ -157,7 +168,10 @@
           <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
-                <h3 class="font-extrabold text-sm text-textmain">🥤 Châm Thêm Ly Giữa Ca (Khi khui cây ly mới)</h3>
+                <h3 class="font-bold text-sm text-textmain inline-flex items-center gap-2">
+                  <CupSoda class="w-4 h-4 text-sky-600 shrink-0" />
+                  <span>Châm Thêm Ly Giữa Ca (Khi khui cây ly mới)</span>
+                </h3>
                 <p class="text-[11px] font-semibold text-gray-500">
                   Đã ghi giữa ca: <strong class="text-sky-700">{{ midShiftRestockSummary.small }} ly 700ml</strong> ·
                   <strong class="text-sky-700">{{ midShiftRestockSummary.large }} ly 1000ml</strong>
@@ -206,10 +220,10 @@
                   type="button"
                   @click="deleteShiftRestock(rs.id)"
                   :disabled="deletingRestockId === rs.id"
-                  class="text-red-500 hover:text-red-700 font-bold text-xs px-1.5 disabled:opacity-40"
+                  class="text-red-500 hover:text-red-700 p-1 rounded disabled:opacity-40"
                   title="Xóa lượt châm ly này"
                 >
-                  ✕
+                  <X class="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -219,40 +233,50 @@
           <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <h3 class="font-extrabold text-lg text-textmain">🔴 Báo Cáo Cuối Ca & Kết Ca</h3>
-                <p class="text-xs text-gray-500 font-semibold">Đếm thực tế tiền mặt trong két và số ly còn lại trên quầy</p>
+                <h3 class="font-bold text-lg text-textmain flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span>
+                  <span>Báo Cáo Cuối Ca &amp; Kết Ca</span>
+                </h3>
+                <p class="text-xs text-gray-500 font-medium">Đếm thực tế tiền mặt trong két và số ly còn lại trên quầy</p>
               </div>
-              <span :class="['px-2.5 py-1 rounded-full text-[11px] font-bold', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
-                {{ gpsStatusText }}
+              <span :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
+                <MapPin class="w-3 h-3 shrink-0" />
+                <span>{{ gpsStatusText }}</span>
               </span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-bold text-gray-600 mb-1">Tiền cuối két thực đếm (VNĐ) *</label>
-                <input v-model.number="closeForm.close_cash" type="number" min="0" placeholder="VD: 1250000" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Tiền cuối két thực đếm (VNĐ) *</label>
+                <input v-model.number="closeForm.close_cash" type="number" min="0" placeholder="VD: 1250000" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-base outline-none focus:border-brand-500 tabular-nums" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-gray-600 mb-1">Số ly 700ml còn lại *</label>
-                <input v-model.number="closeForm.close_cup_small" type="number" min="0" placeholder="VD: 35" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Số ly 700ml còn lại *</label>
+                <input v-model.number="closeForm.close_cup_small" type="number" min="0" placeholder="VD: 35" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-base outline-none focus:border-brand-500 tabular-nums" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-gray-600 mb-1">Số ly 1000ml còn lại *</label>
-                <input v-model.number="closeForm.close_cup_large" type="number" min="0" placeholder="VD: 22" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-black text-base outline-none focus:border-brand-500" />
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Số ly 1000ml còn lại *</label>
+                <input v-model.number="closeForm.close_cup_large" type="number" min="0" placeholder="VD: 22" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-base outline-none focus:border-brand-500 tabular-nums" />
               </div>
             </div>
 
             <!-- Thông tin châm ly đã ghi giữa ca (chỉ hiển thị nhắc) -->
-            <div class="p-3 rounded-2xl bg-sky-50/60 border border-sky-100 text-xs font-semibold text-sky-800">
-              🥤 Đã ghi châm ly giữa ca:
-              <strong>{{ midShiftRestockSummary.small }} ly 700ml</strong> ·
-              <strong>{{ midShiftRestockSummary.large }} ly 1000ml</strong>.
-              <span class="text-sky-600">(Nếu có khui thêm ly mới chưa ghi, hãy bấm "+ Châm thêm ly" ở khung phía trên)</span>
+            <div class="p-3 rounded-2xl bg-sky-50/60 border border-sky-100 text-xs font-medium text-sky-800 flex items-start gap-2">
+              <CupSoda class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+              <div>
+                Đã ghi châm ly giữa ca:
+                <strong>{{ midShiftRestockSummary.small }} ly 700ml</strong> ·
+                <strong>{{ midShiftRestockSummary.large }} ly 1000ml</strong>.
+                <span class="text-sky-600">(Nếu có khui thêm ly mới chưa ghi, hãy bấm "+ Châm thêm ly" ở khung phía trên)</span>
+              </div>
             </div>
 
             <!-- Checklist nguyên liệu cuối ca -->
             <div class="space-y-2">
-              <div class="text-xs font-extrabold text-gray-700 uppercase">📦 Kiểm Tra Tình Trạng Nguyên Liệu Cuối Ca</div>
+              <div class="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
+                <Package class="w-3.5 h-3.5 text-gray-500" />
+                <span>Kiểm Tra Tình Trạng Nguyên Liệu Cuối Ca</span>
+              </div>
               <div class="space-y-2">
                 <div
                   v-for="(chk, idx) in closeForm.checklist"
@@ -291,7 +315,7 @@
             <LiveCameraCapture
               :photo-url="closeForm.photo_url"
               :photo-source="closeForm.photo_source"
-              button-label="📸 Chụp Ảnh Quán Cuối Ca (Bắt buộc)"
+              button-label="Chụp Ảnh Quán Cuối Ca (Bắt buộc)"
               :branch-label="todayData.active_open_shift.branch_code"
               :employee-name="employee?.full_name"
               stage-label="KẾT CA"
@@ -310,9 +334,10 @@
             <button
               @click="submitCheckOut(false)"
               :disabled="isSubmitting"
-              class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-black text-base shadow-md disabled:opacity-60"
+              class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-base shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
             >
-              {{ isSubmitting ? 'Đang gửi báo cáo kết ca...' : '🔴 Gửi Báo Cáo & Kết Ca' }}
+              <CheckCircle2 v-if="!isSubmitting" class="w-4 h-4 shrink-0" />
+              <span>{{ isSubmitting ? 'Đang gửi báo cáo kết ca...' : 'Gửi Báo Cáo & Kết Ca' }}</span>
             </button>
           </div>
         </template>
@@ -322,17 +347,24 @@
           <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <h2 class="text-xl font-extrabold text-textmain">🟢 Báo Cáo Đầu Ca & Mở Ca</h2>
-                <p class="text-xs text-gray-500 font-semibold">Điền đúng số tiền đầu két, ly 700ml/1000ml, check nguyên liệu & chụp ảnh quán</p>
+                <h2 class="text-xl font-bold text-textmain flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                  <span>Báo Cáo Đầu Ca &amp; Mở Ca</span>
+                </h2>
+                <p class="text-xs text-gray-500 font-medium">Điền đúng số tiền đầu két, ly 700ml/1000ml, check nguyên liệu &amp; chụp ảnh quán</p>
               </div>
-              <button type="button" @click="requestGps" :class="['px-2.5 py-1 rounded-full text-[11px] font-bold', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
-                {{ gpsStatusText }}
+              <button type="button" @click="requestGps" :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
+                <MapPin class="w-3 h-3 shrink-0" />
+                <span>{{ gpsStatusText }}</span>
               </button>
             </div>
 
             <!-- Ca được phân hôm nay (nếu có) -->
             <div v-if="todayData.today_schedules.length > 0" class="p-3.5 rounded-2xl bg-brand-50 border border-brand-200 space-y-2">
-              <div class="text-xs font-extrabold text-brand-800">📅 Ca bạn được phân hôm nay:</div>
+              <div class="text-xs font-bold text-brand-800 inline-flex items-center gap-1.5">
+                <CalendarDays class="w-3.5 h-3.5 shrink-0" />
+                <span>Ca bạn được phân hôm nay:</span>
+              </div>
               <div class="flex flex-wrap gap-2">
                 <button
                   v-for="sc in todayData.today_schedules"
@@ -389,7 +421,10 @@
 
             <!-- Checklist nguyên liệu đầu ca -->
             <div class="space-y-2">
-              <div class="text-xs font-extrabold text-gray-700 uppercase">📦 Kiểm Tra Nguyên Liệu & Quầy Đầu Ca</div>
+              <div class="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
+                <Package class="w-3.5 h-3.5 text-gray-500" />
+                <span>Kiểm Tra Nguyên Liệu &amp; Quầy Đầu Ca</span>
+              </div>
               <div class="space-y-2">
                 <div
                   v-for="(chk, idx) in openForm.checklist"
@@ -427,7 +462,7 @@
             <LiveCameraCapture
               :photo-url="openForm.photo_url"
               :photo-source="openForm.photo_source"
-              button-label="📸 Chụp Ảnh Quán Sau Khi Mở (Bắt buộc)"
+              button-label="Chụp Ảnh Quán Sau Khi Mở (Bắt buộc)"
               :branch-label="selectedOpenBranchCode"
               :employee-name="employee?.full_name"
               stage-label="MỞ CA"
@@ -446,16 +481,20 @@
             <button
               @click="submitCheckIn"
               :disabled="isSubmitting"
-              class="w-full py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-base shadow-md disabled:opacity-60"
+              class="w-full py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-base shadow-md disabled:opacity-60 inline-flex items-center justify-center gap-2"
             >
-              {{ isSubmitting ? 'Đang mở ca...' : '🟢 Xác Nhận Mở Ca Làm Việc' }}
+              <CheckCircle2 v-if="!isSubmitting" class="w-4 h-4 shrink-0" />
+              <span>{{ isSubmitting ? 'Đang mở ca...' : 'Xác Nhận Mở Ca Làm Việc' }}</span>
             </button>
           </div>
         </template>
 
         <!-- Lịch sử ca gần đây -->
         <div v-if="todayData.recent_attendances.length > 0" class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
-          <h3 class="font-extrabold text-sm text-textmain">🕘 Các Ca Làm Gần Đây Của Bạn</h3>
+          <h3 class="font-bold text-sm text-textmain inline-flex items-center gap-2">
+            <History class="w-4 h-4 text-gray-500 shrink-0" />
+            <span>Các Ca Làm Gần Đây Của Bạn</span>
+          </h3>
           <div class="space-y-2">
             <div
               v-for="r in todayData.recent_attendances"
@@ -463,19 +502,20 @@
               class="p-3 rounded-2xl bg-surface border border-gray-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
             >
               <div>
-                <div class="font-extrabold text-textmain">
+                <div class="font-bold text-textmain">
                   {{ r.branch_code }} · {{ formatDateVN(r.work_date) }} ({{ r.shift_name || 'Ca' }})
                 </div>
-                <div class="text-gray-500 font-semibold">
+                <div class="text-gray-500 font-medium tabular-nums">
                   {{ r.checkin_at.slice(11, 16) }} – {{ r.checkout_at ? r.checkout_at.slice(11, 16) : '' }} · {{ r.payable_minutes }} phút · <strong class="text-emerald-700">{{ formatPrice(r.calculated_pay) }}</strong>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <button
                   @click="copyTextToClipboard(r.zalo_report_text)"
-                  class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 font-bold hover:bg-blue-100"
+                  class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 inline-flex items-center gap-1.5"
                 >
-                  📋 Copy Zalo
+                  <Copy class="w-3.5 h-3.5" />
+                  <span>Copy Zalo</span>
                 </button>
               </div>
             </div>
@@ -488,19 +528,31 @@
         <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg sm:text-xl font-extrabold text-textmain">🙋 Đăng Ký Lịch Rảnh Tuần</h2>
-              <p class="text-xs text-gray-500 font-semibold">
+              <h2 class="text-lg sm:text-xl font-bold text-textmain inline-flex items-center gap-2">
+                <CalendarPlus class="w-5 h-5 text-brand-600 shrink-0" />
+                <span>Đăng Ký Lịch Rảnh Tuần</span>
+              </h2>
+              <p class="text-xs text-gray-500 font-medium mt-0.5">
                 Chọn tất cả các ca bạn có thể đi làm. Chủ quán sẽ ưu tiên xếp nhiều ca hơn cho các bạn đăng ký rảnh nhiều.
               </p>
             </div>
             <div class="flex gap-1.5 shrink-0">
-              <button @click="shiftAvailWeek(-7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">◀ Tuần trước</button>
-              <button @click="shiftAvailWeek(7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tuần sau ▶</button>
+              <button @click="shiftAvailWeek(-7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-semibold inline-flex items-center gap-1">
+                <ChevronLeft class="w-3.5 h-3.5" />
+                <span>Tuần trước</span>
+              </button>
+              <button @click="shiftAvailWeek(7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-semibold inline-flex items-center gap-1">
+                <span>Tuần sau</span>
+                <ChevronRight class="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
-          <div class="p-3 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between text-xs font-extrabold text-brand-800">
-            <span>📅 Tuần: {{ formatDateVN(availData.week_dates[0]) }} – {{ formatDateVN(availData.week_dates[6]) }}</span>
+          <div class="p-3 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between text-xs font-bold text-brand-800">
+            <span class="inline-flex items-center gap-1.5">
+              <CalendarDays class="w-4 h-4 shrink-0" />
+              <span>Tuần: {{ formatDateVN(availData.week_dates[0]) }} – {{ formatDateVN(availData.week_dates[6]) }}</span>
+            </span>
             <span>Đã chọn: {{ selectedAvailKeys.size }} ca rảnh</span>
           </div>
 
@@ -553,9 +605,10 @@
           <button
             @click="saveAvailability"
             :disabled="isSavingAvail"
-            class="w-full py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-sm shadow-sm"
+            class="w-full py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            {{ isSavingAvail ? 'Đang gửi...' : `💾 Gửi Lịch Rảnh (${selectedAvailKeys.size} ca)` }}
+            <Check class="w-4 h-4 shrink-0" />
+            <span>{{ isSavingAvail ? 'Đang gửi...' : `Gửi Lịch Rảnh (${selectedAvailKeys.size} ca)` }}</span>
           </button>
         </div>
       </template>
@@ -565,14 +618,23 @@
         <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg sm:text-xl font-extrabold text-textmain">📅 Thời Khóa Biểu Tuần Đã Công Bố</h2>
-              <p class="text-xs text-gray-500 font-semibold">
+              <h2 class="text-lg sm:text-xl font-bold text-textmain inline-flex items-center gap-2">
+                <CalendarDays class="w-5 h-5 text-brand-600 shrink-0" />
+                <span>Thời Khóa Biểu Tuần Đã Công Bố</span>
+              </h2>
+              <p class="text-xs text-gray-500 font-medium mt-0.5">
                 Tuần: {{ formatDateVN(pubSchedule.week_dates[0]) }} – {{ formatDateVN(pubSchedule.week_dates[6]) }}
               </p>
             </div>
             <div class="flex gap-1.5">
-              <button @click="shiftPubWeek(-7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">◀ Tuần trước</button>
-              <button @click="shiftPubWeek(7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-bold">Tuần sau ▶</button>
+              <button @click="shiftPubWeek(-7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-semibold inline-flex items-center gap-1">
+                <ChevronLeft class="w-3.5 h-3.5" />
+                <span>Tuần trước</span>
+              </button>
+              <button @click="shiftPubWeek(7)" class="px-3 py-1.5 rounded-xl bg-gray-100 text-xs font-semibold inline-flex items-center gap-1">
+                <span>Tuần sau</span>
+                <ChevronRight class="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
@@ -630,7 +692,10 @@
         <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg sm:text-xl font-extrabold text-textmain">💵 Phiếu Lương Cá Nhân</h2>
+              <h2 class="text-lg sm:text-xl font-bold text-textmain inline-flex items-center gap-2">
+                <Banknote class="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>Phiếu Lương Cá Nhân</span>
+              </h2>
               <p class="text-xs text-gray-500 font-semibold">
                 Kỳ: {{ formatDateVN(myPayFrom) }} – {{ formatDateVN(myPayTo) }}
               </p>
@@ -645,9 +710,9 @@
           <template v-if="myPayslip">
             <!-- Tiến độ thử việc nếu đang thử việc -->
             <div v-if="myPayslip.employment_status === 'probation'" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5">
-              <div class="flex justify-between text-xs font-extrabold text-amber-900">
-                <span>🌱 Tiến độ Thử việc (Đủ {{ myPayslip.probation_target_shifts }} buổi xét lên Chính thức)</span>
-                <span>{{ myPayslip.probation_shifts_completed }} / {{ myPayslip.probation_target_shifts }} buổi</span>
+              <div class="flex justify-between text-xs font-bold text-amber-900">
+                <span>Tiến độ Thử việc (Đủ {{ myPayslip.probation_target_shifts }} buổi xét lên Chính thức)</span>
+                <span class="tabular-nums">{{ myPayslip.probation_shifts_completed }} / {{ myPayslip.probation_target_shifts }} buổi</span>
               </div>
               <div class="h-2.5 bg-white rounded-full overflow-hidden border border-amber-200">
                 <div
@@ -713,24 +778,29 @@
         <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-xl font-extrabold text-textmain">⚠️ Biên Bản Cảnh Báo / Phạt</h2>
-              <p class="text-xs text-gray-500 font-semibold">Thông báo nhắc nhở, kỷ luật & khấu trừ từ chủ quán</p>
+              <h2 class="text-xl font-bold text-textmain inline-flex items-center gap-2">
+                <AlertTriangle class="w-5 h-5 text-amber-600 shrink-0" />
+                <span>Biên Bản Cảnh Báo / Phạt</span>
+              </h2>
+              <p class="text-xs text-gray-500 font-medium">Thông báo nhắc nhở, kỷ luật &amp; khấu trừ từ chủ quán</p>
             </div>
             <button
               type="button"
               @click="loadMyWarnings"
               :disabled="isLoadingWarnings"
-              class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold disabled:opacity-50"
+              class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5"
             >
-              {{ isLoadingWarnings ? 'Đang tải...' : '🔄 Làm mới' }}
+              <RefreshCw class="w-3.5 h-3.5" :class="isLoadingWarnings ? 'animate-spin' : ''" />
+              <span>{{ isLoadingWarnings ? 'Đang tải...' : 'Làm mới' }}</span>
             </button>
           </div>
 
-          <div v-if="isLoadingWarnings" class="py-10 text-center text-sm font-bold text-gray-400">
+          <div v-if="isLoadingWarnings" class="py-10 text-center text-sm font-semibold text-gray-400">
             Đang tải danh sách biên bản...
           </div>
-          <div v-else-if="myWarnings.length === 0" class="py-10 text-center text-sm font-semibold text-gray-400">
-            🎉 Bạn chưa có biên bản cảnh báo hay phạt nào. Tiếp tục giữ phong độ nhé!
+          <div v-else-if="myWarnings.length === 0" class="py-10 text-center text-sm font-medium text-gray-400 flex flex-col items-center gap-2">
+            <CheckCircle2 class="w-8 h-8 text-emerald-400" />
+            <span>Bạn chưa có biên bản cảnh báo hay phạt nào. Tiếp tục giữ phong độ nhé!</span>
           </div>
           <div v-else class="space-y-3">
             <div
@@ -747,34 +817,39 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span
                     :class="[
-                      'px-2.5 py-0.5 rounded-full text-[11px] font-black',
+                      'px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1',
                       w.severity === 'fine' ? 'bg-red-600 text-white' : 'bg-amber-500 text-white'
                     ]"
                   >
-                    {{ w.severity === 'fine' ? '🚨 Biên bản phạt' : '⚠️ Cảnh báo' }}
+                    <ShieldAlert v-if="w.severity === 'fine'" class="w-3 h-3" />
+                    <AlertTriangle v-else class="w-3 h-3" />
+                    <span>{{ w.severity === 'fine' ? 'Biên bản phạt' : 'Cảnh báo' }}</span>
                   </span>
-                  <span class="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[11px] font-bold text-gray-700">
+                  <span class="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[11px] font-semibold text-gray-700">
                     {{ warningCategoryLabel(w.category) }}
                   </span>
-                  <span v-if="w.branch_code" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">
+                  <span v-if="w.branch_code" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
                     {{ w.branch_code }}
                   </span>
                 </div>
-                <span class="text-xs font-bold text-gray-500">Ngày sự việc: {{ formatDateVN(w.incident_date) }}</span>
+                <span class="text-xs font-semibold text-gray-500">Ngày sự việc: {{ formatDateVN(w.incident_date) }}</span>
               </div>
 
-              <div class="font-extrabold text-base text-gray-900">{{ w.title }}</div>
+              <div class="font-bold text-base text-gray-900">{{ w.title }}</div>
               <p v-if="w.description" class="text-xs sm:text-sm text-gray-700 whitespace-pre-line bg-white/80 rounded-xl p-3 border border-gray-100">
                 {{ w.description }}
               </p>
 
-              <div v-if="w.severity === 'fine' && w.fine_amount > 0" class="text-xs font-black text-red-700">
-                💸 Mức phạt: -{{ formatPrice(w.fine_amount) }}
-                <span v-if="w.payroll_adjustment_id" class="font-semibold text-red-600">(Đã ghi nhận khấu trừ vào bảng lương)</span>
+              <div v-if="w.severity === 'fine' && w.fine_amount > 0" class="text-xs font-bold text-red-700 tabular-nums">
+                Mức phạt: -{{ formatPrice(w.fine_amount) }}
+                <span v-if="w.payroll_adjustment_id" class="font-medium text-red-600">(Đã ghi nhận khấu trừ vào bảng lương)</span>
               </div>
 
               <div v-if="w.acknowledged_at" class="pt-2 border-t border-gray-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-emerald-700">✅ Đã xác nhận lúc {{ w.acknowledged_at }}</span>
+                <span class="font-semibold text-emerald-700 inline-flex items-center gap-1">
+                  <CheckCircle2 class="w-3.5 h-3.5" />
+                  <span>Đã xác nhận lúc {{ w.acknowledged_at }}</span>
+                </span>
                 <span v-if="w.employee_reply" class="text-gray-600 italic">Phản hồi của bạn: "{{ w.employee_reply }}"</span>
               </div>
               <div v-else class="pt-2 border-t border-gray-200/70 space-y-2">
@@ -806,15 +881,15 @@
         :key="'mob-' + tab.id"
         @click="switchTab(tab.id)"
         :class="[
-          'flex flex-col items-center justify-center gap-0.5 min-w-0 px-0.5 text-[10px] font-extrabold transition relative rounded-xl mx-0.5',
+          'flex flex-col items-center justify-center gap-1 min-w-0 px-0.5 text-[10px] font-semibold transition relative rounded-xl mx-0.5',
           activeTab === tab.id ? 'text-brand-600 bg-brand-50/70' : 'text-gray-500'
         ]"
       >
-        <span class="text-lg leading-none">{{ tab.icon }}</span>
+        <component :is="tab.icon" class="w-4 h-4 shrink-0" />
         <span class="truncate max-w-full leading-tight">{{ tab.shortLabel }}</span>
         <span
           v-if="tab.id === 'warnings' && (todayData.unacknowledged_warnings_count || 0) > 0"
-          class="absolute top-1 left-1/2 translate-x-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center shadow-2xs"
+          class="absolute top-1 left-1/2 translate-x-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center shadow-2xs"
         >
           {{ todayData.unacknowledged_warnings_count }}
         </span>
@@ -828,31 +903,34 @@
     >
       <div class="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4 border-2 border-amber-300">
         <div class="flex items-start gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl shrink-0">
-            ⚠️
+          <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <AlertTriangle class="w-5 h-5" />
           </div>
           <div>
-            <h3 class="font-black text-lg text-gray-900">Phát Hiện Số Liệu Kết Ca Bị Lệch!</h3>
-            <p class="text-xs text-gray-600 font-semibold mt-0.5">
+            <h3 class="font-bold text-lg text-gray-900">Phát Hiện Số Liệu Kết Ca Bị Lệch!</h3>
+            <p class="text-xs text-gray-600 font-medium mt-0.5">
               Hệ thống đối chiếu phát hiện số bạn nhập chưa khớp với dữ liệu bán hàng trong ca:
             </p>
           </div>
         </div>
 
-        <div class="space-y-2 text-xs sm:text-sm font-bold">
-          <div v-if="discrepancyModal.has_cash_diff" class="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800">
-            💵 Tiền cuối két thực đếm <strong>đang bị lệch</strong> so với dữ liệu trong ca.
+        <div class="space-y-2 text-xs sm:text-sm font-semibold">
+          <div v-if="discrepancyModal.has_cash_diff" class="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800 flex items-center gap-2.5">
+            <Banknote class="w-4 h-4 shrink-0 text-red-600" />
+            <span>Tiền cuối két thực đếm <strong>đang bị lệch</strong> so với dữ liệu trong ca.</span>
           </div>
-          <div v-if="discrepancyModal.has_cup_small_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-            🥤 Số ly 700ml thực đếm <strong>đang bị lệch</strong> so với số bán trong ca.
+          <div v-if="discrepancyModal.has_cup_small_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-2.5">
+            <CupSoda class="w-4 h-4 shrink-0 text-amber-700" />
+            <span>Số ly 700ml thực đếm <strong>đang bị lệch</strong> so với số bán trong ca.</span>
           </div>
-          <div v-if="discrepancyModal.has_cup_large_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-            🥤 Số ly 1000ml thực đếm <strong>đang bị lệch</strong> so với số bán trong ca.
+          <div v-if="discrepancyModal.has_cup_large_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-2.5">
+            <CupSoda class="w-4 h-4 shrink-0 text-amber-700" />
+            <span>Số ly 1000ml thực đếm <strong>đang bị lệch</strong> so với số bán trong ca.</span>
           </div>
         </div>
 
         <div class="text-xs text-gray-500 bg-gray-50 rounded-xl p-3 font-medium">
-          💡 Vui lòng kiểm tra lại: tiền lẻ trong két, cây ly mới khui đã ghi châm ly chưa, hoặc có quên nhập đơn/nhập dư ly nào không.
+          Vui lòng kiểm tra lại: tiền lẻ trong két, cây ly mới khui đã ghi châm ly chưa, hoặc có quên nhập đơn/nhập dư ly nào không.
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
@@ -860,17 +938,18 @@
             type="button"
             @click="recountAfterWarning"
             :disabled="isSubmitting"
-            class="flex-1 py-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-sm shadow-2xs disabled:opacity-50"
+            class="flex-1 py-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm shadow-2xs disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
           >
-            🔍 Quay lại kiểm đếm lại
+            <Search class="w-4 h-4 shrink-0" />
+            <span>Quay lại kiểm đếm lại</span>
           </button>
           <button
             type="button"
             @click="confirmDiscrepancyCheckout"
             :disabled="isSubmitting"
-            class="flex-1 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-extrabold text-xs disabled:opacity-50"
+            class="flex-1 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs disabled:opacity-50"
           >
-            {{ isSubmitting ? 'Đang gửi...' : '⚠️ Vẫn xác nhận gửi kết ca' }}
+            {{ isSubmitting ? 'Đang gửi...' : 'Vẫn xác nhận gửi kết ca' }}
           </button>
         </div>
       </div>
@@ -881,6 +960,29 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  Store,
+  LogOut,
+  AlertTriangle,
+  Wallet,
+  CupSoda,
+  X,
+  MapPin,
+  Package,
+  CheckCircle2,
+  CalendarDays,
+  CalendarPlus,
+  History,
+  Copy,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Clock,
+  Banknote,
+  RefreshCw,
+  ShieldAlert,
+  Search
+} from 'lucide-vue-next'
 import {
   getTodayVN,
   getCurrentMonthVN,
@@ -901,11 +1003,11 @@ const router = useRouter()
 const DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
 const tabs = [
-  { id: 'attendance', icon: '⏰', label: 'Chấm Công', shortLabel: 'Chấm Công' },
-  { id: 'availability', icon: '🙋', label: 'Đăng Ký Rảnh', shortLabel: 'ĐK Rảnh' },
-  { id: 'schedule', icon: '📅', label: 'Lịch Làm', shortLabel: 'Lịch Làm' },
-  { id: 'payroll', icon: '💵', label: 'Phiếu Lương', shortLabel: 'Lương' },
-  { id: 'warnings', icon: '⚠️', label: 'Biên Bản', shortLabel: 'Biên Bản' }
+  { id: 'attendance', icon: Clock, label: 'Chấm Công', shortLabel: 'Chấm Công' },
+  { id: 'availability', icon: CalendarPlus, label: 'Đăng Ký Rảnh', shortLabel: 'ĐK Rảnh' },
+  { id: 'schedule', icon: CalendarDays, label: 'Lịch Làm', shortLabel: 'Lịch Làm' },
+  { id: 'payroll', icon: Banknote, label: 'Phiếu Lương', shortLabel: 'Lương' },
+  { id: 'warnings', icon: AlertTriangle, label: 'Biên Bản', shortLabel: 'Biên Bản' }
 ]
 
 const checklistOptions = [

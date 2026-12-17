@@ -16,12 +16,14 @@
             <div class="text-[11px] font-bold text-gray-400">Chủ Quán · Đa Chi Nhánh</div>
           </div>
         </div>
-        <button @click="isSidebarOpen = false" class="lg:hidden w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center font-bold">✕</button>
+        <button @click="isSidebarOpen = false" class="lg:hidden w-8 h-8 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center hover:bg-gray-200 transition">
+          <X class="w-4 h-4" />
+        </button>
       </div>
 
-      <nav class="flex-1 p-4 space-y-5 overflow-y-auto">
+      <nav class="flex-1 p-3.5 space-y-5 overflow-y-auto">
         <div v-for="group in navGroups" :key="group.title" class="space-y-1">
-          <div class="px-3 pb-1 text-[10px] font-black uppercase tracking-wider text-gray-400">
+          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
             {{ group.title }}
           </div>
           <router-link
@@ -29,10 +31,10 @@
             :key="nav.to"
             @click="isSidebarOpen = false"
             :to="nav.to"
-            class="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-gray-600 hover:bg-brand-50 hover:text-brand-600 font-bold text-sm transition-all"
-            active-class="bg-brand-50 text-brand-600 border border-brand-200/80 shadow-2xs"
+            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-gray-600 hover:bg-brand-50 hover:text-brand-700 font-semibold text-sm transition-all"
+            active-class="bg-brand-50 text-brand-700 border border-brand-200/80 shadow-2xs"
           >
-            <span class="text-base w-6 text-center">{{ nav.icon }}</span>
+            <component :is="nav.icon" class="w-4 h-4 shrink-0" />
             <span class="truncate">{{ nav.label }}</span>
           </router-link>
         </div>
@@ -40,9 +42,9 @@
         <div class="pt-4 border-t border-gray-100 space-y-2">
           <router-link
             to="/pos"
-            class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-brand-500 text-white hover:bg-brand-600 font-bold text-sm shadow-sm transition-all"
+            class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-500 text-white hover:bg-brand-600 font-semibold text-sm shadow-sm transition-all"
           >
-            <span>🍹</span>
+            <Store class="w-4 h-4 shrink-0" />
             <span>Màn Hình Bán Hàng (POS)</span>
           </router-link>
         </div>
@@ -88,11 +90,13 @@
             </button>
           </div>
 
-          <router-link to="/pos" class="lg:hidden bg-brand-50 text-brand-600 border border-brand-200 font-bold px-3 py-1.5 text-xs rounded-xl hover:bg-brand-100 transition">
-            🍹 POS
+          <router-link to="/pos" class="lg:hidden inline-flex items-center gap-1.5 bg-brand-50 text-brand-700 border border-brand-200 font-semibold px-3 py-1.5 text-xs rounded-xl hover:bg-brand-100 transition">
+            <Store class="w-3.5 h-3.5" />
+            <span>POS</span>
           </router-link>
-          <button @click="logout" class="bg-red-50 text-red-600 font-bold px-3 py-1.5 lg:px-4 lg:py-2 text-xs lg:text-sm rounded-xl hover:bg-red-100 transition">
-            Đăng xuất
+          <button @click="logout" class="inline-flex items-center gap-1.5 bg-red-50 text-red-600 font-semibold px-3 py-1.5 lg:px-4 lg:py-2 text-xs lg:text-sm rounded-xl hover:bg-red-100 transition">
+            <LogOut class="w-3.5 h-3.5" />
+            <span>Đăng xuất</span>
           </button>
         </div>
       </header>
@@ -107,6 +111,22 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import {
+  LayoutDashboard,
+  Wallet,
+  Clock,
+  CalendarDays,
+  Banknote,
+  Users,
+  Building2,
+  Coffee,
+  Cherry,
+  FlaskConical,
+  Package,
+  Store,
+  LogOut,
+  X
+} from 'lucide-vue-next'
 import { clearAdminSession } from '../utils/auth'
 import { branches, selectedAdminBranchId, loadBranches, setAdminBranch } from '../utils/branchStore'
 
@@ -118,22 +138,22 @@ const navGroups = [
   {
     title: 'Vận Hành & Nhân Sự',
     items: [
-      { to: '/admin/dashboard', icon: '📊', label: 'Tổng Quan & Doanh Thu' },
-      { to: '/admin/expenses', icon: '💰', label: 'Sổ Thu Chi & Két Tiền' },
-      { to: '/admin/attendance', icon: '⏰', label: 'Chấm Công & Báo Cáo Ca' },
-      { to: '/admin/schedule', icon: '📅', label: 'Xếp Ca & Lịch Tuần' },
-      { to: '/admin/payroll', icon: '💵', label: 'Tính Lương & Phiếu Lương' },
-      { to: '/admin/employees', icon: '👥', label: 'Quản Lý Nhân Viên' },
-      { to: '/admin/branches', icon: '🏪', label: 'Chi Nhánh & Cài Đặt' }
+      { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tổng Quan & Doanh Thu' },
+      { to: '/admin/expenses', icon: Wallet, label: 'Sổ Thu Chi & Két Tiền' },
+      { to: '/admin/attendance', icon: Clock, label: 'Chấm Công & Báo Cáo Ca' },
+      { to: '/admin/schedule', icon: CalendarDays, label: 'Xếp Ca & Lịch Tuần' },
+      { to: '/admin/payroll', icon: Banknote, label: 'Tính Lương & Phiếu Lương' },
+      { to: '/admin/employees', icon: Users, label: 'Quản Lý Nhân Viên' },
+      { to: '/admin/branches', icon: Building2, label: 'Chi Nhánh & Cài Đặt' }
     ]
   },
   {
     title: 'Thực Đơn & Cost (Dùng Chung)',
     items: [
-      { to: '/admin/menu', icon: '🧋', label: 'Thực Đơn & Công Thức' },
-      { to: '/admin/toppings', icon: '🍮', label: 'Quản Lý Topping' },
-      { to: '/admin/preps', icon: '🧪', label: 'Bán Thành Phẩm (Prep)' },
-      { to: '/admin/materials', icon: '📦', label: 'Nguyên Liệu Thô' }
+      { to: '/admin/menu', icon: Coffee, label: 'Thực Đơn & Công Thức' },
+      { to: '/admin/toppings', icon: Cherry, label: 'Quản Lý Topping' },
+      { to: '/admin/preps', icon: FlaskConical, label: 'Bán Thành Phẩm (Prep)' },
+      { to: '/admin/materials', icon: Package, label: 'Nguyên Liệu Thô' }
     ]
   }
 ]

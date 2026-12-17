@@ -20,14 +20,16 @@
       <!-- Search + Category Filter -->
       <div class="flex flex-col md:flex-row gap-3">
         <div class="relative flex-1">
-          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+          <Search class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             v-model="searchQuery"
             type="text"
             placeholder="Tìm nhanh tên món hoặc nguyên liệu trong công thức..."
-            class="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:border-brand-500 outline-none"
+            class="w-full pl-10 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:border-brand-500 outline-none"
           />
-          <button v-if="searchQuery" @click="searchQuery = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 hover:text-gray-600">✕</button>
+          <button v-if="searchQuery" @click="searchQuery = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <X class="w-4 h-4" />
+          </button>
         </div>
       </div>
 
@@ -74,7 +76,7 @@
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-14 h-14 rounded-2xl bg-gray-100 overflow-hidden border border-gray-100 shrink-0 flex items-center justify-center">
                 <img v-if="drink.image_url" :src="drink.image_url" class="w-full h-full object-cover" />
-                <span v-else class="text-2xl">🧋</span>
+                <Coffee v-else class="w-6 h-6 text-gray-300" />
               </div>
               <div class="min-w-0">
                 <h3 class="text-base sm:text-lg font-extrabold text-textmain leading-snug">{{ drink.name }}</h3>
@@ -93,10 +95,10 @@
               <button
                 @click="deleteWholeDrink(drink)"
                 :disabled="deletingKey === `item-${drink.id}`"
-                class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center text-xs font-bold transition disabled:opacity-50"
+                class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition disabled:opacity-50"
                 title="Xóa toàn bộ món này"
               >
-                🗑
+                <Trash2 class="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -187,7 +189,9 @@
             </h2>
             <p class="text-xs text-gray-500 font-medium">Tự động tính giá vốn (COGS) & tỷ lệ Food Cost ngay khi nhập định lượng</p>
           </div>
-          <button @click="showModal = false" class="w-9 h-9 bg-gray-100 rounded-full font-bold text-gray-600 hover:bg-gray-200">✕</button>
+          <button @click="showModal = false" class="w-9 h-9 bg-gray-100 rounded-full text-gray-600 hover:bg-gray-200 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <!-- Body -->
@@ -275,9 +279,10 @@
                 <button
                   @click.prevent="triggerUpload"
                   type="button"
-                  class="bg-gray-100 hover:bg-gray-200 border border-gray-200 px-3 rounded-xl font-bold text-xs text-gray-700 shrink-0"
+                  class="bg-gray-100 hover:bg-gray-200 border border-gray-200 px-3 rounded-xl font-semibold text-xs text-gray-700 shrink-0 inline-flex items-center gap-1"
                 >
-                  {{ isUploading ? '...' : '📷 Tải' }}
+                  <Upload class="w-3.5 h-3.5" />
+                  <span>{{ isUploading ? '...' : 'Tải' }}</span>
                 </button>
               </div>
               <input type="file" ref="fileInput" @change="handleFileUpload" class="hidden" accept="image/*" />
@@ -287,16 +292,19 @@
           <!-- TRÌNH SOẠN CÔNG THỨC (BOM) TIỆN LỢI -->
           <div class="pt-3 border-t border-gray-100 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label class="font-extrabold text-sm text-textmain">🧪 Định Mức Công Thức Pha Chế (BOM)</label>
+              <label class="font-bold text-sm text-textmain inline-flex items-center gap-1.5">
+                <FlaskConical class="w-4 h-4 text-brand-600 shrink-0" />
+                <span>Định Mức Công Thức Pha Chế (BOM)</span>
+              </label>
 
               <!-- Sao chép nhanh công thức từ món có sẵn -->
               <div class="flex items-center gap-2">
                 <select
                   v-model="copySourceSizeId"
                   @change="copyBomFromSelected"
-                  class="border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-gray-600 bg-gray-50 outline-none max-w-[230px]"
+                  class="border border-gray-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-gray-600 bg-gray-50 outline-none max-w-[230px]"
                 >
-                  <option value="">📋 Sao chép công thức từ món...</option>
+                  <option value="">Sao chép công thức từ món...</option>
                   <option v-for="m in flatMenu" :key="'cp-' + m.id" :value="m.id">
                     {{ m.name }} ({{ m.size }})
                   </option>
@@ -312,7 +320,7 @@
                   <input
                     v-model="ingFilterText"
                     type="text"
-                    placeholder="🔍 Lọc tên NL/Prep..."
+                    placeholder="Lọc tên NL/Prep..."
                     class="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white outline-none focus:border-brand-500"
                   />
                 </div>
@@ -375,7 +383,10 @@
 
               <!-- Thanh nhân tỷ lệ định lượng khi làm Size lớn/nhỏ -->
               <div v-if="form.ingredients.length > 0" class="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-t border-gray-200/60">
-                <span class="text-[11px] font-bold text-gray-500">⚡ Nhân nhanh định lượng toàn công thức (khi đổi Size):</span>
+                <span class="text-[11px] font-semibold text-gray-500 inline-flex items-center gap-1">
+                  <Zap class="w-3.5 h-3.5 text-amber-500" />
+                  <span>Nhân nhanh định lượng toàn công thức (khi đổi Size):</span>
+                </span>
                 <div class="flex items-center gap-1 flex-wrap">
                   <button
                     v-for="ratio in [0.5, 0.7, 1.2, 1.4, 1.5, 2]"
@@ -426,8 +437,10 @@
                   <button
                     type="button"
                     @click="form.ingredients.splice(i, 1)"
-                    class="w-6 h-6 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 font-bold flex items-center justify-center"
-                  >✕</button>
+                    class="w-6 h-6 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center"
+                  >
+                    <X class="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -461,9 +474,10 @@
             v-if="isEditing"
             type="button"
             @click="duplicateItem"
-            class="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-blue-600 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition"
+            class="px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-blue-600 bg-blue-50 border border-blue-200 hover:bg-blue-100 transition inline-flex items-center gap-1.5"
           >
-            📋 Nhân bản tạo Size khác
+            <Copy class="w-4 h-4" />
+            <span>Nhân bản tạo Size khác</span>
           </button>
           <div class="flex gap-2.5 ml-auto">
             <button @click="showModal = false" :disabled="isSaving" class="px-5 py-2.5 rounded-xl font-bold text-sm text-gray-600 bg-white border border-gray-200 hover:bg-gray-100 disabled:opacity-50">Hủy</button>
@@ -479,6 +493,7 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
+import { Search, X, Coffee, Trash2, Upload, FlaskConical, Copy, Zap } from 'lucide-vue-next'
 import { API_BASE, POS_CACHE_KEY, removeAccents, formatPrice, showToast, DEFAULT_MENU_CATEGORIES } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 

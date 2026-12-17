@@ -18,12 +18,12 @@
       </div>
 
       <div class="relative">
-        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+        <Search class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Tìm kiếm tên Bán thành phẩm..."
-          class="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:border-brand-500 outline-none"
+          class="w-full pl-10 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:border-brand-500 outline-none"
         />
       </div>
     </div>
@@ -82,7 +82,9 @@
       <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col max-h-[92dvh]">
         <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-surface shrink-0">
           <h2 class="text-lg sm:text-xl font-extrabold text-textmain">{{ editingId ? 'Cập Nhật Bán Thành Phẩm' : 'Tạo Bán Thành Phẩm (Prep)' }}</h2>
-          <button @click="closeModal" class="w-9 h-9 bg-gray-100 rounded-full font-bold text-gray-600">✕</button>
+          <button @click="closeModal" class="w-9 h-9 bg-gray-100 rounded-full text-gray-600 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-4 overflow-y-auto">
@@ -104,15 +106,21 @@
 
           <!-- BOM Picker -->
           <div class="pt-3 border-t border-gray-100 space-y-3">
-            <label class="block font-extrabold text-sm text-textmain">🧪 Nguyên liệu thô nấu 1 mẻ</label>
+            <label class="font-bold text-sm text-textmain inline-flex items-center gap-1.5">
+              <FlaskConical class="w-4 h-4 text-brand-600 shrink-0" />
+              <span>Nguyên liệu thô nấu 1 mẻ</span>
+            </label>
 
             <div class="bg-gray-50 p-3 rounded-2xl border border-gray-200/80 space-y-2">
-              <input
-                v-model="matSearch"
-                type="text"
-                placeholder="🔍 Tìm nhanh tên nguyên liệu thô..."
-                class="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white outline-none focus:border-brand-500"
-              />
+              <div class="relative">
+                <Search class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  v-model="matSearch"
+                  type="text"
+                  placeholder="Tìm nhanh tên nguyên liệu thô..."
+                  class="w-full border border-gray-200 rounded-xl pl-8 pr-3 py-2 text-xs font-semibold bg-white outline-none focus:border-brand-500"
+                />
+              </div>
               <div class="flex gap-2">
                 <select v-model="tempIng.material_id" @change="onMaterialSelect" class="flex-1 min-w-0 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold bg-white outline-none focus:border-brand-500">
                   <option value="">-- Chọn Nguyên Liệu Thô --</option>
@@ -135,7 +143,10 @@
 
               <!-- Nhân nhanh mẻ nấu -->
               <div v-if="form.ingredients.length > 0" class="flex items-center justify-between pt-1.5 border-t border-gray-200/60">
-                <span class="text-[11px] font-bold text-gray-500">⚡ Nhân hệ số mẻ nấu (cả SL thu được):</span>
+                <span class="text-[11px] font-semibold text-gray-500 inline-flex items-center gap-1">
+                  <Zap class="w-3.5 h-3.5 text-amber-500" />
+                  <span>Nhân hệ số mẻ nấu (cả SL thu được):</span>
+                </span>
                 <div class="flex gap-1">
                   <button v-for="r in [0.5, 1.5, 2, 3]" :key="r" type="button" @click="scaleBatch(r)" class="px-2 py-0.5 rounded bg-white border border-gray-200 text-[11px] font-extrabold text-gray-600 hover:border-brand-500">
                     x{{ r }}
@@ -150,7 +161,9 @@
                 <div class="flex items-center gap-2 shrink-0">
                   <input v-model.number="ing.quantity" type="number" step="any" class="w-20 px-2 py-1 text-right font-extrabold border border-gray-200 rounded-lg bg-white" />
                   <span class="w-10 font-bold text-gray-500">{{ ing.unit }}</span>
-                  <button type="button" @click="form.ingredients.splice(i, 1)" class="text-red-500 font-bold px-1">✕</button>
+                  <button type="button" @click="form.ingredients.splice(i, 1)" class="text-red-500 p-1">
+                    <X class="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -181,6 +194,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { Search, X, FlaskConical, Zap } from 'lucide-vue-next'
 import { API_BASE, removeAccents, formatPrice, showToast } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 

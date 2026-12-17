@@ -39,8 +39,8 @@
     <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-2xs border border-gray-100">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-gray-100">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center text-xl font-bold">
-            💰
+          <div class="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+            <Wallet class="w-5 h-5" />
           </div>
           <div>
             <h3 class="text-lg sm:text-xl font-extrabold text-textmain">
@@ -52,8 +52,9 @@
             <p class="text-xs text-gray-400 font-semibold">Đầu ngày + Doanh thu Tiền mặt − Chi tiền mặt = Kết ca lý thuyết</p>
           </div>
         </div>
-        <span v-if="cashData.actual_ending_cash !== null" class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-extrabold">
-          ✓ Đã Chốt Két: {{ formatPrice(cashData.actual_ending_cash) }}
+        <span v-if="cashData.actual_ending_cash !== null" class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold inline-flex items-center gap-1.5">
+          <CheckCircle2 class="w-3.5 h-3.5" />
+          <span>Đã Chốt Két: {{ formatPrice(cashData.actual_ending_cash) }}</span>
         </span>
       </div>
 
@@ -66,10 +67,11 @@
               <span class="text-xs font-bold uppercase tracking-wider text-gray-500">1. Két Đầu Ngày</span>
               <span
                 v-if="cashData.is_auto_rollover"
-                class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-extrabold"
+                class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold inline-flex items-center gap-1"
                 title="Tự động chuyển sang từ tiền kết két hôm trước"
               >
-                🔄 Tự động
+                <RefreshCw class="w-3 h-3" />
+                <span>Tự động</span>
               </span>
             </div>
             <div class="flex items-center justify-between gap-2">
@@ -118,8 +120,9 @@
       <!-- Khu vực Kiểm đếm thực tế & Chốt Két -->
       <div class="bg-gray-50 rounded-2xl p-4 sm:p-5 border border-gray-100">
         <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-          <h4 class="font-extrabold text-sm text-gray-700 flex items-center gap-2">
-            <span>🔍</span> Kiểm Đếm Thực Tế & Chốt Két Cuối Ngày
+          <h4 class="font-bold text-sm text-gray-700 flex items-center gap-2">
+            <Calculator class="w-4 h-4 text-brand-600 shrink-0" />
+            <span>Kiểm Đếm Thực Tế &amp; Chốt Két Cuối Ngày</span>
           </h4>
           <button
             type="button"
@@ -162,23 +165,25 @@
 
         <div v-if="actualCashInput !== null && actualCashInput !== ''" class="mt-3.5 pt-3.5 border-t border-gray-200/60 flex items-center justify-between flex-wrap gap-2">
           <span class="text-xs sm:text-sm font-bold text-gray-600">Chênh lệch (Thực đếm − Lý thuyết):</span>
-          <div class="text-sm font-black">
-            <span v-if="differenceCalc === 0" class="text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
-              ✓ Khớp hoàn toàn (0 ₫)
+          <div class="text-sm font-bold tabular-nums">
+            <span v-if="differenceCalc === 0" class="text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200 inline-flex items-center gap-1">
+              <CheckCircle2 class="w-3.5 h-3.5" />
+              <span>Khớp hoàn toàn (0 ₫)</span>
             </span>
             <span v-else-if="differenceCalc > 0" class="text-blue-700 bg-blue-50 px-3 py-1 rounded-lg border border-blue-200">
-              ▲ Dư: +{{ formatPrice(differenceCalc) }}
+              Dư: +{{ formatPrice(differenceCalc) }}
             </span>
             <span v-else class="text-red-600 bg-red-50 px-3 py-1 rounded-lg border border-red-200">
-              ▼ Hụt / Đã rút cất: {{ formatPrice(differenceCalc) }}
+              Hụt / Đã rút cất: {{ formatPrice(differenceCalc) }}
             </span>
           </div>
         </div>
       </div>
 
         <div v-if="cashData.shift_reports && cashData.shift_reports.length > 0" class="mt-4 pt-4 border-t border-gray-100 space-y-2">
-          <div class="text-xs font-extrabold uppercase tracking-wider text-gray-400">
-            ⏰ Báo Cáo Két Theo Ca Nhân Viên Đã Chốt Trong Ngày ({{ activeBranchObj?.code || '' }})
+          <div class="text-xs font-bold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1.5">
+            <Clock class="w-3.5 h-3.5" />
+            <span>Báo Cáo Két Theo Ca Nhân Viên Đã Chốt Trong Ngày ({{ activeBranchObj?.code || '' }})</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <div
@@ -207,15 +212,16 @@
       <!-- Doanh thu chuyển khoản & Cấu hình VietQR -->
       <div class="mt-4 p-4 rounded-2xl bg-blue-50/50 border border-blue-100 flex items-center justify-between text-xs sm:text-sm flex-wrap gap-3">
         <div class="flex items-center gap-2 text-blue-800 font-semibold">
-          <span>💳</span>
-          <span>Chuyển khoản ngày {{ displayDate }}: <strong class="font-black">{{ formatPrice(cashData.transfer_revenue) }}</strong> (vào thẳng ngân hàng)</span>
+          <CreditCard class="w-4 h-4 shrink-0 text-blue-600" />
+          <span>Chuyển khoản ngày {{ displayDate }}: <strong class="font-bold tabular-nums">{{ formatPrice(cashData.transfer_revenue) }}</strong> (vào thẳng ngân hàng)</span>
         </div>
         <button
           type="button"
           @click="showBankModal = true"
-          class="px-3 py-1.5 rounded-xl bg-white border border-blue-200 text-blue-700 font-bold text-xs hover:bg-blue-50 transition"
+          class="px-3 py-1.5 rounded-xl bg-white border border-blue-200 text-blue-700 font-semibold text-xs hover:bg-blue-50 transition inline-flex items-center gap-1.5"
         >
-          ⚙️ Cấu hình TK VietQR trên POS
+          <Settings class="w-3.5 h-3.5" />
+          <span>Cấu hình TK VietQR trên POS</span>
         </button>
       </div>
     </div>
@@ -224,8 +230,10 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <!-- Form nhập / sửa khoản chi -->
       <div class="lg:col-span-1 bg-white p-5 sm:p-6 rounded-3xl shadow-2xs border border-gray-100">
-        <h3 class="text-lg font-extrabold text-textmain mb-1 flex items-center gap-2">
-          <span>📝</span> {{ editingExpenseId ? 'Sửa Khoản Chi' : 'Thêm Khoản Chi Két' }}
+        <h3 class="text-lg font-bold text-textmain mb-1 flex items-center gap-2">
+          <Pencil v-if="editingExpenseId" class="w-4 h-4 text-brand-600 shrink-0" />
+          <Plus v-else class="w-4 h-4 text-brand-600 shrink-0" />
+          <span>{{ editingExpenseId ? 'Sửa Khoản Chi' : 'Thêm Khoản Chi Két' }}</span>
         </h3>
         <p class="text-xs text-gray-400 mb-4 font-medium">Các khoản lấy tiền mặt từ két ra chi tiêu</p>
 
@@ -289,15 +297,16 @@
       <!-- Danh sách khoản chi trong ngày -->
       <div class="lg:col-span-2 bg-white p-5 sm:p-6 rounded-3xl shadow-2xs border border-gray-100 flex flex-col">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-extrabold text-textmain flex items-center gap-2">
-            <span>📋</span> Danh Sách Khoản Chi Ngày {{ displayDate }}
+          <h3 class="text-lg font-bold text-textmain flex items-center gap-2">
+            <ReceiptText class="w-4 h-4 text-brand-600 shrink-0" />
+            <span>Danh Sách Khoản Chi Ngày {{ displayDate }}</span>
           </h3>
-          <span class="text-xs font-bold text-gray-400">{{ cashData.expenses.length }} khoản</span>
+          <span class="text-xs font-semibold text-gray-400">{{ cashData.expenses.length }} khoản</span>
         </div>
 
-        <div v-if="cashData.expenses.length === 0" class="flex-1 flex flex-col items-center justify-center text-gray-400 py-14 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
-          <span class="text-3xl mb-2">💸</span>
-          <p class="font-bold text-sm">Chưa có khoản chi nào trong ngày {{ displayDate }}</p>
+        <div v-if="cashData.expenses.length === 0" class="flex-1 flex flex-col items-center justify-center text-gray-400 py-14 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200 gap-2">
+          <Wallet class="w-8 h-8 text-gray-300" />
+          <p class="font-semibold text-sm">Chưa có khoản chi nào trong ngày {{ displayDate }}</p>
         </div>
 
         <div v-else class="space-y-2.5 overflow-y-auto max-h-[460px] pr-1">
@@ -366,9 +375,10 @@
           type="button"
           @click="resetToAutoRollover"
           :disabled="isSavingInitial"
-          class="w-full py-2 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition disabled:opacity-50"
+          class="w-full py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
         >
-          🔄 Đặt lại tự động theo tiền kết két hôm trước
+          <RefreshCw class="w-3.5 h-3.5" />
+          <span>Đặt lại tự động theo tiền kết két hôm trước</span>
         </button>
 
         <div class="flex gap-2.5">
@@ -419,6 +429,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { Wallet, CheckCircle2, RefreshCw, Calculator, Clock, CreditCard, Settings, Pencil, Plus, ReceiptText } from 'lucide-vue-next'
 import { getTodayVN, formatPrice, showToast, VIETQR_BANKS } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { branches, selectedAdminBranchId, setAdminBranch } from '../../utils/branchStore'

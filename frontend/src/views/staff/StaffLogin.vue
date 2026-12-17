@@ -7,8 +7,9 @@
         Chấm công đầu/cuối ca · Đăng ký lịch rảnh · Xem thời khóa biểu & phiếu lương
       </p>
 
-      <div v-if="redirectTarget === '/pos'" class="mb-4 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
-        🔒 Vui lòng đăng nhập nhân viên hoặc chủ quán để mở màn hình bán hàng (POS)
+      <div v-if="redirectTarget === '/pos'" class="mb-4 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center justify-center gap-2 text-left">
+        <Lock class="w-4 h-4 shrink-0 text-amber-600" />
+        <span>Vui lòng đăng nhập nhân viên hoặc chủ quán để mở màn hình bán hàng (POS)</span>
       </div>
 
       <form @submit.prevent="handleLogin" class="space-y-4 text-left">
@@ -45,10 +46,19 @@
         </button>
       </form>
 
-      <div class="mt-6 pt-5 border-t border-gray-100 flex items-center justify-between text-xs font-bold">
-        <router-link v-if="canGoPos" to="/pos" class="text-brand-600 hover:underline">← Màn hình POS</router-link>
-        <span v-else class="text-gray-400">🔒 Bảo vệ POS</span>
-        <router-link :to="adminLoginTo" class="text-gray-500 hover:text-gray-800">Chủ quán ĐN →</router-link>
+      <div class="mt-6 pt-5 border-t border-gray-100 flex items-center justify-between text-xs font-semibold">
+        <router-link v-if="canGoPos" to="/pos" class="text-brand-600 hover:underline inline-flex items-center gap-1">
+          <ArrowLeft class="w-3.5 h-3.5" />
+          <span>Màn hình POS</span>
+        </router-link>
+        <span v-else class="text-gray-400 inline-flex items-center gap-1">
+          <Lock class="w-3.5 h-3.5" />
+          <span>Bảo vệ POS</span>
+        </span>
+        <router-link :to="adminLoginTo" class="text-gray-500 hover:text-gray-800 inline-flex items-center gap-1">
+          <span>Chủ quán ĐN</span>
+          <ArrowRight class="w-3.5 h-3.5" />
+        </router-link>
       </div>
     </div>
   </div>
@@ -57,6 +67,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Lock, ArrowLeft, ArrowRight } from 'lucide-vue-next'
 import { API_BASE } from '../../utils/helpers'
 import { hasAnyAuth, setStaffSession } from '../../utils/auth'
 

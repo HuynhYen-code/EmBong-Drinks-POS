@@ -77,7 +77,9 @@
       <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[92dvh]">
         <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-surface shrink-0">
           <h2 class="text-lg sm:text-xl font-extrabold text-textmain">{{ isEditing ? 'Cập Nhật Topping' : 'Thêm Topping Mới' }}</h2>
-          <button @click="showModal = false" class="w-9 h-9 bg-gray-100 rounded-full font-bold text-gray-600">✕</button>
+          <button @click="showModal = false" class="w-9 h-9 bg-gray-100 rounded-full text-gray-600 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-4 overflow-y-auto">
@@ -94,15 +96,21 @@
 
           <!-- BOM Editor cho Topping -->
           <div class="pt-3 border-t border-gray-100 space-y-3">
-            <label class="block font-extrabold text-sm text-textmain">🧪 Thành phần cho 1 phần Topping</label>
+            <label class="font-bold text-sm text-textmain inline-flex items-center gap-1.5">
+              <FlaskConical class="w-4 h-4 text-brand-600 shrink-0" />
+              <span>Thành phần cho 1 phần Topping</span>
+            </label>
 
             <div class="bg-gray-50 p-3 rounded-2xl border border-gray-200/80 space-y-2">
-              <input
-                v-model="ingSearch"
-                type="text"
-                placeholder="🔍 Tìm nhanh tên Nguyên liệu / Prep..."
-                class="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white outline-none focus:border-brand-500"
-              />
+              <div class="relative">
+                <Search class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  v-model="ingSearch"
+                  type="text"
+                  placeholder="Tìm nhanh tên Nguyên liệu / Prep..."
+                  class="w-full border border-gray-200 rounded-xl pl-8 pr-3 py-2 text-xs font-semibold bg-white outline-none focus:border-brand-500"
+                />
+              </div>
               <div class="flex gap-2">
                 <select v-model="tempKey" class="flex-1 min-w-0 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold bg-white outline-none focus:border-brand-500">
                   <option value="">-- Chọn NL / Prep --</option>
@@ -137,7 +145,9 @@
                 <div class="flex items-center gap-2 shrink-0">
                   <input v-model.number="ing.quantity" type="number" step="any" class="w-16 px-2 py-1 text-right font-extrabold border border-gray-200 rounded-lg bg-white" />
                   <span class="text-gray-500 font-bold w-8">{{ ing.unit }}</span>
-                  <button type="button" @click="form.ingredients.splice(idx, 1)" class="text-red-500 font-bold px-1">✕</button>
+                  <button type="button" @click="form.ingredients.splice(idx, 1)" class="text-red-500 p-1">
+                    <X class="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -162,6 +172,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { X, FlaskConical, Search } from 'lucide-vue-next'
 import { API_BASE, POS_CACHE_KEY, removeAccents, formatPrice, showToast } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 

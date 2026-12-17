@@ -19,11 +19,11 @@
                   : 'text-gray-600 hover:text-gray-900'
               ]"
             >
-              <span class="hidden sm:inline">📍</span>
+              <MapPin class="hidden sm:inline w-3.5 h-3.5 shrink-0" />
               <span>{{ b.code }}</span>
             </button>
           </div>
-          <div class="hidden xl:flex items-center gap-1.5 px-3 py-1 bg-brand-50 text-brand-600 rounded-full font-bold text-xs border border-brand-200/60">
+          <div class="hidden xl:flex items-center gap-1.5 px-3 py-1 bg-brand-50 text-brand-700 rounded-full font-semibold text-xs border border-brand-200/60">
             <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
             {{ activeBranch ? activeBranch.name : 'Quầy Bán Hàng' }}
           </div>
@@ -32,16 +32,16 @@
         <!-- Quick Actions -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <!-- Người dùng đang đăng nhập POS (Desktop/Tablet) -->
-          <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-gray-700">
-            <span>👤</span>
+          <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-700">
+            <User class="w-3.5 h-3.5 text-gray-500 shrink-0" />
             <span class="max-w-[110px] truncate">{{ posOperatorLabel }}</span>
             <button
               type="button"
               @click="handlePosLogout"
-              class="ml-0.5 text-red-500 hover:text-red-700 font-extrabold px-1"
+              class="ml-0.5 text-red-500 hover:text-red-700 p-0.5 rounded"
               title="Đăng xuất POS"
             >
-              ✕
+              <X class="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -49,20 +49,20 @@
           <button
             type="button"
             @click="openShiftOrdersDrawer"
-            class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition whitespace-nowrap"
+            class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition whitespace-nowrap"
             title="Xem lại danh sách đơn hàng đã lên trong ca (chỉ đọc)"
           >
-            <span>🧾</span>
+            <ReceiptText class="w-4 h-4 shrink-0" />
             <span class="hidden sm:inline">Đơn Ca<span class="hidden lg:inline"> Này</span></span>
           </button>
 
           <!-- Cổng Nhân Viên / Chấm Công (Desktop/Tablet) -->
           <router-link
             to="/staff"
-            class="hidden md:flex h-10 px-3.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 font-bold text-xs sm:text-sm items-center gap-1 transition whitespace-nowrap"
+            class="hidden md:flex h-10 px-3.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 font-semibold text-xs sm:text-sm items-center gap-1.5 transition whitespace-nowrap"
             title="Chấm công, đăng ký lịch & phiếu lương"
           >
-            <span>⏰</span>
+            <Clock class="w-4 h-4 shrink-0" />
             <span class="hidden lg:inline">Chấm Công</span>
           </router-link>
 
@@ -70,10 +70,10 @@
           <button
             type="button"
             @click="openRecipeDrawer"
-            class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition whitespace-nowrap"
+            class="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition whitespace-nowrap"
             title="Tra cứu nhanh công thức pha chế"
           >
-            <span>📖</span>
+            <BookOpen class="w-4 h-4 shrink-0" />
             <span class="hidden sm:inline">Công Thức</span>
           </button>
 
@@ -82,22 +82,23 @@
             type="button"
             @click="toggleSoundMute"
             :class="[
-              'hidden md:flex w-10 h-10 rounded-xl border items-center justify-center text-base transition',
+              'hidden md:flex w-10 h-10 rounded-xl border items-center justify-center transition',
               isSoundMuted
                 ? 'bg-gray-100 text-gray-400 border-gray-200'
                 : 'bg-brand-50 text-brand-600 border-brand-200 hover:bg-brand-100'
             ]"
             :title="isSoundMuted ? 'Âm thanh thanh toán đang TẮT (Bấm để bật)' : 'Âm thanh thanh toán đang BẬT'"
           >
-            {{ isSoundMuted ? '🔇' : '🔊' }}
+            <VolumeX v-if="isSoundMuted" class="w-4 h-4" />
+            <Volume2 v-else class="w-4 h-4" />
           </button>
 
           <!-- Quản trị (Desktop/Tablet) -->
           <router-link
             to="/admin"
-            class="hidden md:flex h-10 px-3.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs sm:text-sm items-center gap-1.5 transition whitespace-nowrap"
+            class="hidden md:flex h-10 px-3.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs sm:text-sm items-center gap-1.5 transition whitespace-nowrap"
           >
-            <span>⚙️</span>
+            <Settings class="w-4 h-4 shrink-0" />
             <span class="hidden lg:inline">Quản Trị</span>
           </router-link>
 
@@ -105,11 +106,11 @@
           <button
             type="button"
             @click="showPosMobileMenu = true"
-            class="md:hidden w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-base font-black text-gray-700 shrink-0"
+            class="md:hidden w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 flex items-center justify-center text-gray-700 shrink-0"
             title="Mở menu chức năng"
             aria-label="Mở menu"
           >
-            ☰
+            <Menu class="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -126,19 +127,19 @@
         <div class="px-3 sm:px-6 pt-3 sm:pt-4 pb-2 bg-surface shrink-0 space-y-2.5 border-b border-gray-200/60">
           <!-- Search Input -->
           <div class="relative">
-            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+            <Search class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               v-model="searchQuery"
               type="text"
               placeholder="Tìm món cực nhanh (VD: olong, rau ma, tra sua...)"
-              class="w-full pl-9 pr-9 py-2.5 bg-white border border-gray-200 rounded-2xl text-sm font-semibold text-textmain placeholder:text-gray-400 focus:border-brand-500 outline-none shadow-2xs transition"
+              class="w-full pl-10 pr-9 py-2.5 bg-white border border-gray-200 rounded-2xl text-sm font-medium text-textmain placeholder:text-gray-400 focus:border-brand-500 outline-none shadow-2xs transition"
             />
             <button
               v-if="searchQuery"
               @click="searchQuery = ''"
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 text-xs font-bold flex items-center justify-center"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center"
             >
-              ✕
+              <X class="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -181,10 +182,10 @@
           </div>
 
           <!-- Empty State -->
-          <div v-else-if="filteredItems.length === 0" class="h-56 flex flex-col items-center justify-center text-gray-400 text-center px-4">
-            <span class="text-4xl mb-2">🧋</span>
-            <p class="font-bold text-gray-500">Không tìm thấy món phù hợp</p>
-            <button v-if="searchQuery || selectedCategory !== 'Tất Cả'" @click="searchQuery = ''; selectedCategory = 'Tất Cả'" class="mt-2 text-xs font-bold text-brand-500 hover:underline">
+          <div v-else-if="filteredItems.length === 0" class="h-56 flex flex-col items-center justify-center text-gray-400 text-center px-4 gap-2">
+            <Coffee class="w-10 h-10 text-gray-300" />
+            <p class="font-semibold text-gray-500">Không tìm thấy món phù hợp</p>
+            <button v-if="searchQuery || selectedCategory !== 'Tất Cả'" @click="searchQuery = ''; selectedCategory = 'Tất Cả'" class="mt-1 text-xs font-semibold text-brand-600 hover:underline">
               Xem tất cả món
             </button>
           </div>
@@ -200,7 +201,7 @@
               <!-- Badge số lượng đã chọn trong giỏ -->
               <div
                 v-if="itemQtyInCartMap[item.id]"
-                class="absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full bg-brand-500 text-white font-black text-xs flex items-center justify-center shadow-sm z-10"
+                class="absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full bg-brand-500 text-white font-bold text-xs flex items-center justify-center shadow-sm z-10 tabular-nums"
               >
                 {{ itemQtyInCartMap[item.id] }}
               </div>
@@ -214,7 +215,7 @@
                   loading="lazy"
                   class="w-full h-full object-cover"
                 />
-                <span v-else class="text-2xl">🧋</span>
+                <Coffee v-else class="w-7 h-7 text-gray-300" />
               </div>
 
               <!-- Nội dung + Nút chọn nhanh Size 1 chạm -->
@@ -302,10 +303,10 @@
 
         <!-- Cart Items List -->
         <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-gray-50/40">
-          <div v-if="cart.length === 0" class="h-full flex flex-col items-center justify-center text-gray-400 text-center px-6">
-            <span class="text-4xl mb-2 opacity-60">🛒</span>
-            <p class="font-bold text-sm text-gray-500">Chưa có món nào trong đơn</p>
-            <p class="text-xs text-gray-400 mt-1">Bấm nút <strong class="text-brand-600">+ Size</strong> để thêm nhanh 1 chạm hoặc bấm vào món để chọn Topping & Ghi chú</p>
+          <div v-if="cart.length === 0" class="h-full flex flex-col items-center justify-center text-gray-400 text-center px-6 gap-2">
+            <ShoppingBag class="w-10 h-10 text-gray-300" />
+            <p class="font-semibold text-sm text-gray-500">Chưa có món nào trong đơn</p>
+            <p class="text-xs text-gray-400">Bấm nút <strong class="text-brand-600">+ Size</strong> để thêm nhanh 1 chạm hoặc bấm vào món để chọn Topping &amp; Ghi chú</p>
           </div>
 
           <div
@@ -316,30 +317,30 @@
             <div class="flex justify-between items-start gap-2">
               <div class="flex-1 min-w-0 cursor-pointer" @click="editCartItem(index)">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <h4 class="font-extrabold text-sm text-textmain">{{ cartItem.name }}</h4>
-                  <span class="px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 font-bold text-[11px]">{{ cartItem.size }}</span>
+                  <h4 class="font-bold text-sm text-textmain">{{ cartItem.name }}</h4>
+                  <span class="px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 font-semibold text-[11px]">{{ cartItem.size }}</span>
                 </div>
 
                 <!-- Toppings kèm số lượng phần/ly -->
                 <div v-if="cartItem.toppings.length > 0" class="text-xs text-gray-600 mt-1 space-y-0.5">
                   <div v-for="t in cartItem.toppings" :key="t.id" class="flex items-center gap-1">
-                    <span class="text-brand-600 font-bold">+ {{ t.quantity > 1 ? `${t.quantity}x ` : '' }}{{ t.name }}</span>
+                    <span class="text-brand-600 font-semibold">+ {{ t.quantity > 1 ? `${t.quantity}x ` : '' }}{{ t.name }}</span>
                     <span class="text-gray-400 text-[11px]">({{ formatShortPrice(t.price * t.quantity) }}/ly)</span>
                   </div>
                 </div>
 
                 <!-- Ghi chú pha chế -->
-                <div v-if="cartItem.note" class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60 text-[11px] font-bold">
-                  <span>📝</span>
+                <div v-if="cartItem.note" class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60 text-[11px] font-semibold">
+                  <FileText class="w-3 h-3 shrink-0" />
                   <span>{{ cartItem.note }}</span>
                 </div>
               </div>
 
               <div class="text-right shrink-0">
-                <div class="font-extrabold text-brand-600 text-sm">{{ formatPrice(cartItem.itemTotal) }}</div>
+                <div class="font-bold text-brand-600 text-sm tabular-nums">{{ formatPrice(cartItem.itemTotal) }}</div>
                 <button
                   @click="editCartItem(index)"
-                  class="text-[11px] font-bold text-blue-600 hover:underline mt-1"
+                  class="text-[11px] font-semibold text-blue-600 hover:underline mt-1"
                 >
                   Sửa món
                 </button>
@@ -347,20 +348,21 @@
             </div>
 
             <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-gray-100">
-              <div class="text-xs font-semibold text-gray-400">{{ formatPrice(cartItem.unitPriceTotal) }} / ly</div>
+              <div class="text-xs font-medium text-gray-400 tabular-nums">{{ formatPrice(cartItem.unitPriceTotal) }} / ly</div>
               <div class="flex items-center gap-2 bg-gray-50 rounded-xl p-1 border border-gray-100">
                 <button
                   @click="decreaseQty(index)"
-                  class="w-7 h-7 rounded-lg bg-white text-textmain shadow-2xs flex items-center justify-center hover:bg-gray-100 transition font-black"
+                  class="w-7 h-7 rounded-lg bg-white text-textmain shadow-2xs flex items-center justify-center hover:bg-gray-100 transition"
                 >
-                  {{ cartItem.quantity === 1 ? '🗑' : '−' }}
+                  <Trash2 v-if="cartItem.quantity === 1" class="w-3.5 h-3.5 text-red-500" />
+                  <Minus v-else class="w-3.5 h-3.5" />
                 </button>
-                <span class="font-extrabold text-textmain w-6 text-center text-sm">{{ cartItem.quantity }}</span>
+                <span class="font-bold text-textmain w-6 text-center text-sm tabular-nums">{{ cartItem.quantity }}</span>
                 <button
                   @click="increaseQty(index)"
-                  class="w-7 h-7 rounded-lg bg-brand-500 text-white shadow-2xs flex items-center justify-center hover:bg-brand-600 transition font-black"
+                  class="w-7 h-7 rounded-lg bg-brand-500 text-white shadow-2xs flex items-center justify-center hover:bg-brand-600 transition"
                 >
-                  +
+                  <Plus class="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -370,13 +372,13 @@
         <!-- Cart Checkout Footer -->
         <div class="p-4 sm:p-5 bg-white border-t border-gray-100 shrink-0">
           <div class="flex justify-between items-center mb-3.5">
-            <span class="text-sm sm:text-base font-bold text-gray-500">Tạm tính ({{ cartItemCount }} ly):</span>
-            <span class="text-2xl font-black text-brand-600">{{ formatPrice(subtotalAmount) }}</span>
+            <span class="text-sm sm:text-base font-semibold text-gray-500">Tạm tính ({{ cartItemCount }} ly):</span>
+            <span class="text-2xl font-extrabold text-brand-600 tabular-nums">{{ formatPrice(subtotalAmount) }}</span>
           </div>
           <button
             @click="openPaymentModal"
             :disabled="cart.length === 0 || isCheckingOut"
-            class="w-full py-3.5 sm:py-4 bg-brand-500 text-white rounded-2xl font-extrabold text-base sm:text-lg hover:bg-brand-600 transition shadow-md disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            class="w-full py-3.5 sm:py-4 bg-brand-500 text-white rounded-2xl font-bold text-base sm:text-lg hover:bg-brand-600 transition shadow-md disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <span>{{ isCheckingOut ? 'Đang xử lý...' : 'Thanh Toán Đơn Hàng' }}</span>
           </button>
@@ -395,9 +397,11 @@
             <span class="text-[11px] font-bold uppercase text-brand-600">
               {{ editingCartIndex !== null ? 'Chỉnh sửa món trong giỏ' : 'Tùy chỉnh món' }}
             </span>
-            <h2 class="text-lg sm:text-xl font-extrabold text-textmain truncate">{{ selectedItem?.name }}</h2>
+            <h2 class="text-lg sm:text-xl font-bold text-textmain truncate">{{ selectedItem?.name }}</h2>
           </div>
-          <button @click="closeModal" class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-200 font-bold shrink-0">✕</button>
+          <button @click="closeModal" class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-200 shrink-0">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <!-- Body -->
@@ -553,14 +557,19 @@
             <h2 class="text-xl font-extrabold text-textmain">Thanh Toán Đơn Hàng</h2>
             <p class="text-xs text-gray-500 font-semibold">{{ cartItemCount }} ly nước · Tạm tính {{ formatPrice(subtotalAmount) }}</p>
           </div>
-          <button @click="showPaymentModal = false" class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-200 font-bold">✕</button>
+          <button @click="showPaymentModal = false" class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-200">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-4 overflow-y-auto">
           <!-- Giảm giá / Khuyến mãi -->
           <div class="bg-gray-50 p-3.5 rounded-2xl border border-gray-100 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-gray-600 uppercase tracking-wide">🎁 Giảm giá / Chiết khấu</span>
+              <span class="text-xs font-bold text-gray-600 uppercase tracking-wide inline-flex items-center gap-1.5">
+                <Tag class="w-3.5 h-3.5 text-brand-600" />
+                <span>Giảm giá / Chiết khấu</span>
+              </span>
               <div class="flex bg-white rounded-lg p-0.5 border border-gray-200 text-xs font-bold">
                 <button
                   type="button"
@@ -621,13 +630,13 @@
               type="button"
               @click="selectedPaymentMethod = 'cash'"
               :class="[
-                'p-3.5 rounded-2xl font-bold flex items-center justify-center gap-2 border-2 transition-all text-sm',
+                'p-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 border-2 transition-all text-sm',
                 selectedPaymentMethod === 'cash'
                   ? 'border-brand-500 bg-brand-50 text-brand-700 shadow-2xs'
                   : 'border-gray-100 bg-white text-gray-500 hover:border-gray-200'
               ]"
             >
-              <span class="text-xl">💵</span>
+              <Banknote class="w-5 h-5 shrink-0" />
               <span>Tiền Mặt</span>
             </button>
 
@@ -635,13 +644,13 @@
               type="button"
               @click="selectedPaymentMethod = 'transfer'"
               :class="[
-                'p-3.5 rounded-2xl font-bold flex items-center justify-center gap-2 border-2 transition-all text-sm',
+                'p-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 border-2 transition-all text-sm',
                 selectedPaymentMethod === 'transfer'
                   ? 'border-brand-500 bg-brand-50 text-brand-700 shadow-2xs'
                   : 'border-gray-100 bg-white text-gray-500 hover:border-gray-200'
               ]"
             >
-              <span class="text-xl">💳</span>
+              <CreditCard class="w-5 h-5 shrink-0" />
               <span>Chuyển Khoản</span>
             </button>
           </div>
@@ -684,8 +693,9 @@
           <div v-else class="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 space-y-3">
             <div v-if="hasBankConfig" class="flex flex-col items-center text-center">
               <div class="w-full flex items-center justify-between mb-2">
-                <span class="text-xs font-extrabold text-blue-800">
-                  📲 Quét mã VietQR ({{ activeBranch ? activeBranch.code : 'Quán' }})
+                <span class="text-xs font-bold text-blue-800 inline-flex items-center gap-1.5">
+                  <QrCode class="w-4 h-4 shrink-0" />
+                  <span>Quét mã VietQR ({{ activeBranch ? activeBranch.code : 'Quán' }})</span>
                 </span>
                 <span class="text-[11px] font-bold text-blue-600">{{ effectiveBankSettings.bank_short_name }}</span>
               </div>
@@ -696,7 +706,7 @@
                   class="w-48 h-auto sm:w-52 mx-auto rounded-xl object-contain"
                 />
               </div>
-              <div class="mt-2 text-xs font-bold text-gray-700">
+              <div class="mt-2 text-xs font-bold text-gray-700 tabular-nums">
                 {{ effectiveBankSettings.bank_short_name }} · {{ effectiveBankSettings.account_no }}
               </div>
               <div v-if="effectiveBankSettings.account_name" class="text-[11px] font-semibold text-gray-500 uppercase">
@@ -705,10 +715,10 @@
             </div>
 
             <div v-else class="text-center py-4 space-y-1.5">
-              <div class="text-2xl">🏦</div>
+              <Landmark class="w-7 h-7 text-blue-500 mx-auto" />
               <p class="text-xs font-bold text-blue-900">Chi nhánh này chưa cấu hình tài khoản VietQR</p>
               <p class="text-[11px] text-gray-500 font-medium">
-                Chủ quán có thể cài đặt tài khoản ngân hàng cho từng chi nhánh tại Trang Quản Trị → Chi Nhánh & Cài Đặt.
+                Chủ quán có thể cài đặt tài khoản ngân hàng cho từng chi nhánh tại Trang Quản Trị → Chi Nhánh &amp; Cài Đặt.
               </p>
             </div>
           </div>
@@ -736,9 +746,10 @@
             type="button"
             @click="executeCheckout"
             :disabled="isCheckingOut || (selectedPaymentMethod === 'cash' && customerGiven > 0 && customerGiven < finalPayableAmount)"
-            class="flex-[2] py-3.5 bg-brand-500 text-white rounded-2xl font-extrabold text-sm sm:text-base hover:bg-brand-600 transition shadow-md disabled:bg-gray-200 disabled:text-gray-400 flex items-center justify-center gap-2"
+            class="flex-[2] py-3.5 bg-brand-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-brand-600 transition shadow-md disabled:bg-gray-200 disabled:text-gray-400 flex items-center justify-center gap-2"
           >
-            <span>{{ isCheckingOut ? 'Đang thanh toán...' : '✓ Hoàn Tất Thanh Toán' }}</span>
+            <Check v-if="!isCheckingOut" class="w-4 h-4 shrink-0" />
+            <span>{{ isCheckingOut ? 'Đang thanh toán...' : 'Hoàn Tất Thanh Toán' }}</span>
           </button>
         </div>
       </div>
@@ -752,25 +763,30 @@
         <!-- Header -->
         <div class="px-5 py-4 bg-white border-b border-gray-200 flex items-center justify-between gap-3 shrink-0">
           <div>
-            <h2 class="text-lg sm:text-xl font-extrabold text-textmain flex items-center gap-2">
-              <span>📖</span> Sổ Tay Tra Cứu Công Thức Pha Chế
+            <h2 class="text-lg sm:text-xl font-bold text-textmain flex items-center gap-2">
+              <BookOpen class="w-5 h-5 text-amber-600 shrink-0" />
+              <span>Sổ Tay Tra Cứu Công Thức Pha Chế</span>
             </h2>
             <p class="text-xs text-gray-500 font-medium">Các size cùng 1 món được gom chung giúp đối chiếu định lượng nhanh</p>
           </div>
-          <button @click="showRecipeModal = false" class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-200 font-bold shrink-0">✕</button>
+          <button @click="showRecipeModal = false" class="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-200 shrink-0">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <!-- Search & Category Filter for Barista -->
         <div class="px-4 sm:px-6 py-3 bg-white border-b border-gray-100 space-y-2.5 shrink-0">
           <div class="relative">
-            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+            <Search class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               v-model="recipeSearch"
               type="text"
               placeholder="Gõ tên món để xem công thức ngay (VD: olong lai, rau ma dau xanh...)"
-              class="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-textmain focus:bg-white focus:border-brand-500 outline-none"
+              class="w-full pl-10 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-textmain focus:bg-white focus:border-brand-500 outline-none"
             />
-            <button v-if="recipeSearch" @click="recipeSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 hover:text-gray-600">✕</button>
+            <button v-if="recipeSearch" @click="recipeSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X class="w-4 h-4" />
+            </button>
           </div>
 
           <div class="flex gap-2 overflow-x-auto scrollbar-hide">
@@ -859,13 +875,14 @@
       <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-2xl h-[90dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden">
         <div class="px-4 py-3 sm:px-5 sm:py-4 bg-gradient-to-r from-sky-600 to-sky-500 text-white flex items-center justify-between gap-2 shrink-0">
           <div class="min-w-0">
-            <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-1.5 flex-wrap leading-snug">
-              <span>🧾</span>
+            <h3 class="text-base sm:text-lg font-bold flex items-center gap-1.5 flex-wrap leading-snug">
+              <ReceiptText class="w-4 h-4 shrink-0" />
               <span>{{ shiftOrdersData?.restricted ? '5 Đơn Gần Nhất' : (shiftOrdersData?.scope === 'shift' ? 'Đơn Ca Hiện Tại' : 'Đơn Hôm Nay') }}</span>
-              <span v-if="activeBranch" class="text-[11px] px-2 py-0.5 rounded-full bg-white/20 font-bold">{{ activeBranch.code }}</span>
+              <span v-if="activeBranch" class="text-[11px] px-2 py-0.5 rounded-full bg-white/20 font-semibold">{{ activeBranch.code }}</span>
             </h3>
-            <p class="text-[11px] text-sky-100 mt-0.5 font-medium truncate">
-              {{ shiftOrdersData?.restricted ? '👁️ Chỉ xem món & ghi chú pha chế (ẩn tiền & tổng ca)' : '👁️ Chỉ xem để đối soát · Không thể xóa/sửa đơn' }}
+            <p class="text-[11px] text-sky-100 mt-0.5 font-medium truncate inline-flex items-center gap-1">
+              <Eye class="w-3 h-3 shrink-0" />
+              <span>{{ shiftOrdersData?.restricted ? 'Chỉ xem món & ghi chú pha chế (ẩn tiền & tổng ca)' : 'Chỉ xem để đối soát · Không thể xóa/sửa đơn' }}</span>
             </p>
           </div>
           <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -873,17 +890,17 @@
               type="button"
               @click="fetchShiftOrders"
               :disabled="isLoadingShiftOrders"
-              class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition disabled:opacity-50 whitespace-nowrap"
+              class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition disabled:opacity-50 whitespace-nowrap inline-flex items-center gap-1"
             >
-              <span>🔄</span>
-              <span class="hidden sm:inline ml-1">{{ isLoadingShiftOrders ? 'Đang tải...' : 'Làm mới' }}</span>
+              <RefreshCw class="w-3.5 h-3.5" :class="isLoadingShiftOrders ? 'animate-spin' : ''" />
+              <span class="hidden sm:inline">{{ isLoadingShiftOrders ? 'Đang tải...' : 'Làm mới' }}</span>
             </button>
             <button
               type="button"
               @click="showShiftOrdersModal = false"
-              class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white font-bold"
+              class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white"
             >
-              ✕
+              <X class="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -932,11 +949,13 @@
                 <span
                   v-if="!shiftOrdersData?.restricted && order.payment_method"
                   :class="[
-                    'px-2 py-0.5 rounded-full text-[11px] font-bold',
+                    'px-2 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1',
                     order.payment_method === 'transfer' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
                   ]"
                 >
-                  {{ order.payment_method === 'transfer' ? '🏦 Chuyển khoản' : '💵 Tiền mặt' }}
+                  <Landmark v-if="order.payment_method === 'transfer'" class="w-3 h-3" />
+                  <Banknote v-else class="w-3 h-3" />
+                  <span>{{ order.payment_method === 'transfer' ? 'Chuyển khoản' : 'Tiền mặt' }}</span>
                 </span>
               </div>
               <span v-if="!shiftOrdersData?.restricted && order.total_amount !== undefined" class="font-black text-sm text-brand-600">
@@ -964,8 +983,11 @@
               v-if="order.order_note || (!shiftOrdersData?.restricted && order.discount_amount > 0)"
               class="mt-2 pt-2 border-t border-dashed border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px]"
             >
-              <span v-if="order.order_note" class="text-gray-500 italic">📝 {{ order.order_note }}</span>
-              <span v-if="!shiftOrdersData?.restricted && order.discount_amount > 0" class="text-rose-600 font-bold ml-auto">
+              <span v-if="order.order_note" class="text-gray-500 italic inline-flex items-center gap-1">
+                <FileText class="w-3 h-3 shrink-0" />
+                <span>{{ order.order_note }}</span>
+              </span>
+              <span v-if="!shiftOrdersData?.restricted && order.discount_amount > 0" class="text-rose-600 font-bold ml-auto tabular-nums">
                 Giảm giá: -{{ formatPrice(order.discount_amount) }}
               </span>
             </div>
@@ -974,7 +996,7 @@
       </div>
     </div>
 
-    <!-- Mobile Action Sheet Menu (Mở từ nút ☰ trên điện thoại) -->
+    <!-- Mobile Action Sheet Menu (Mở từ nút Menu trên điện thoại) -->
     <div
       v-if="showPosMobileMenu"
       @click.self="showPosMobileMenu = false"
@@ -983,16 +1005,22 @@
       <div class="bg-white w-full rounded-t-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3 shadow-2xl max-h-[85dvh] overflow-y-auto">
         <div class="flex items-center justify-between gap-3 pb-3 border-b border-gray-100">
           <div class="min-w-0">
-            <div class="text-xs font-bold text-gray-400 uppercase">Đang đăng nhập POS</div>
-            <div class="text-base font-black text-textmain truncate">👤 {{ posOperatorLabel }}</div>
-            <div v-if="activeBranch" class="text-xs font-bold text-brand-600 mt-0.5">📍 {{ activeBranch.name }}</div>
+            <div class="text-xs font-semibold text-gray-400 uppercase">Đang đăng nhập POS</div>
+            <div class="text-base font-bold text-textmain truncate flex items-center gap-1.5 mt-0.5">
+              <User class="w-4 h-4 text-gray-500 shrink-0" />
+              <span>{{ posOperatorLabel }}</span>
+            </div>
+            <div v-if="activeBranch" class="text-xs font-semibold text-brand-600 mt-0.5 flex items-center gap-1">
+              <MapPin class="w-3.5 h-3.5 shrink-0" />
+              <span>{{ activeBranch.name }}</span>
+            </div>
           </div>
           <button
             type="button"
             @click="showPosMobileMenu = false"
-            class="w-9 h-9 rounded-full bg-gray-100 font-bold text-gray-500 flex items-center justify-center shrink-0"
+            class="w-9 h-9 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center shrink-0"
           >
-            ✕
+            <X class="w-4 h-4" />
           </button>
         </div>
 
@@ -1000,54 +1028,70 @@
           <button
             type="button"
             @click="showPosMobileMenu = false; openShiftOrdersDrawer()"
-            class="w-full px-4 py-3 rounded-2xl bg-sky-50 border border-sky-200/80 text-sky-800 font-extrabold text-sm flex items-center justify-between"
+            class="w-full px-4 py-3 rounded-2xl bg-sky-50 border border-sky-200/80 text-sky-800 font-semibold text-sm flex items-center justify-between"
           >
-            <span>🧾 Xem Đơn Trong Ca (Chỉ đọc)</span>
-            <span>→</span>
+            <span class="inline-flex items-center gap-2.5">
+              <ReceiptText class="w-4 h-4 shrink-0" />
+              <span>Xem Đơn Trong Ca (Chỉ đọc)</span>
+            </span>
+            <ChevronRight class="w-4 h-4 shrink-0" />
           </button>
 
           <router-link
             to="/staff"
             @click="showPosMobileMenu = false"
-            class="w-full px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-extrabold text-sm flex items-center justify-between"
+            class="w-full px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-semibold text-sm flex items-center justify-between"
           >
-            <span>⏰ Cổng Nhân Viên (Chấm công &amp; Lịch)</span>
-            <span>→</span>
+            <span class="inline-flex items-center gap-2.5">
+              <Clock class="w-4 h-4 shrink-0" />
+              <span>Cổng Nhân Viên (Chấm công &amp; Lịch)</span>
+            </span>
+            <ChevronRight class="w-4 h-4 shrink-0" />
           </router-link>
 
           <button
             type="button"
             @click="showPosMobileMenu = false; openRecipeDrawer()"
-            class="w-full px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-800 font-extrabold text-sm flex items-center justify-between"
+            class="w-full px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-800 font-semibold text-sm flex items-center justify-between"
           >
-            <span>📖 Tra Cứu Công Thức Pha Chế</span>
-            <span>→</span>
+            <span class="inline-flex items-center gap-2.5">
+              <BookOpen class="w-4 h-4 shrink-0" />
+              <span>Tra Cứu Công Thức Pha Chế</span>
+            </span>
+            <ChevronRight class="w-4 h-4 shrink-0" />
           </button>
 
           <button
             type="button"
             @click="toggleSoundMute"
-            class="w-full px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-gray-700 font-extrabold text-sm flex items-center justify-between"
+            class="w-full px-4 py-3 rounded-2xl bg-gray-50 border border-gray-200 text-gray-700 font-semibold text-sm flex items-center justify-between"
           >
-            <span>{{ isSoundMuted ? '🔇 Âm thanh thanh toán: Đang TẮT' : '🔊 Âm thanh thanh toán: Đang BẬT' }}</span>
-            <span class="text-xs text-brand-600">{{ isSoundMuted ? 'Bật' : 'Tắt' }}</span>
+            <span class="inline-flex items-center gap-2.5">
+              <VolumeX v-if="isSoundMuted" class="w-4 h-4 shrink-0 text-gray-400" />
+              <Volume2 v-else class="w-4 h-4 shrink-0 text-brand-600" />
+              <span>{{ isSoundMuted ? 'Âm thanh thanh toán: Đang TẮT' : 'Âm thanh thanh toán: Đang BẬT' }}</span>
+            </span>
+            <span class="text-xs font-bold text-brand-600">{{ isSoundMuted ? 'Bật' : 'Tắt' }}</span>
           </button>
 
           <router-link
             to="/admin"
             @click="showPosMobileMenu = false"
-            class="w-full px-4 py-3 rounded-2xl bg-gray-100 border border-gray-200 text-gray-700 font-extrabold text-sm flex items-center justify-between"
+            class="w-full px-4 py-3 rounded-2xl bg-gray-100 border border-gray-200 text-gray-700 font-semibold text-sm flex items-center justify-between"
           >
-            <span>⚙️ Trang Quản Trị Chủ Quán</span>
-            <span>→</span>
+            <span class="inline-flex items-center gap-2.5">
+              <Settings class="w-4 h-4 shrink-0" />
+              <span>Trang Quản Trị Chủ Quán</span>
+            </span>
+            <ChevronRight class="w-4 h-4 shrink-0" />
           </router-link>
 
           <button
             type="button"
             @click="showPosMobileMenu = false; handlePosLogout()"
-            class="w-full px-4 py-3 rounded-2xl bg-red-50 border border-red-200 text-red-600 font-extrabold text-sm flex items-center justify-center gap-2 mt-1"
+            class="w-full px-4 py-3 rounded-2xl bg-red-50 border border-red-200 text-red-600 font-semibold text-sm flex items-center justify-center gap-2 mt-1"
           >
-            <span>🚪</span>
+            <LogOut class="w-4 h-4 shrink-0" />
             <span>Đăng Xuất Khỏi POS</span>
           </button>
         </div>
@@ -1060,6 +1104,35 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  MapPin,
+  User,
+  X,
+  ReceiptText,
+  Clock,
+  BookOpen,
+  Volume2,
+  VolumeX,
+  Settings,
+  Menu,
+  Search,
+  Coffee,
+  ShoppingBag,
+  FileText,
+  Trash2,
+  Minus,
+  Plus,
+  Tag,
+  Banknote,
+  CreditCard,
+  QrCode,
+  Landmark,
+  Check,
+  RefreshCw,
+  Eye,
+  ChevronRight,
+  LogOut
+} from 'lucide-vue-next'
 import {
   API_BASE,
   POS_CACHE_KEY,

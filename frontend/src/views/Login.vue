@@ -33,12 +33,15 @@
       <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col gap-2.5">
         <router-link
           :to="staffLoginTo"
-          class="w-full py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm hover:bg-emerald-100 transition"
+          class="w-full py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-sm hover:bg-emerald-100 transition inline-flex items-center justify-center gap-1.5"
         >
-          🧑‍🍳 Cổng Nhân Viên (Chấm công & Lịch) →
+          <UserCheck class="w-4 h-4 shrink-0" />
+          <span>Cổng Nhân Viên (Chấm công &amp; Lịch)</span>
+          <ArrowRight class="w-4 h-4 shrink-0" />
         </router-link>
-        <router-link v-if="canGoPos" to="/pos" class="text-brand-500 text-sm font-bold hover:underline">
-          Quay về Màn hình Bán Hàng (POS)
+        <router-link v-if="canGoPos" to="/pos" class="text-brand-600 text-sm font-semibold hover:underline inline-flex items-center justify-center gap-1.5">
+          <Store class="w-4 h-4" />
+          <span>Quay về Màn hình Bán Hàng (POS)</span>
         </router-link>
       </div>
     </div>
@@ -48,6 +51,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { UserCheck, ArrowRight, Store } from 'lucide-vue-next'
 import { API_BASE } from '../utils/helpers'
 import { hasAnyAuth, setAdminSession } from '../utils/auth'
 

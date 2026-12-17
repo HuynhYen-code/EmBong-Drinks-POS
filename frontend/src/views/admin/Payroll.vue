@@ -32,17 +32,21 @@
 
         <button
           @click="exportExcel"
-          class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm"
+          class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm inline-flex items-center gap-1.5"
         >
-          📥 Xuất Excel Bảng Lương
+          <FileSpreadsheet class="w-4 h-4 shrink-0" />
+          <span>Xuất Excel Bảng Lương</span>
         </button>
       </div>
     </div>
 
     <!-- Cảnh báo ca còn đang Flag chưa duyệt -->
-    <div v-if="payroll.totals.total_flagged_shifts > 0" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-900">
-      <span>⚠️ Có {{ payroll.totals.total_flagged_shifts }} ca có cảnh báo chưa duyệt trong kỳ lương này. Bạn nên kiểm tra ở mục Chấm công trước khi chốt trả lương.</span>
-      <router-link to="/admin/attendance" class="text-brand-700 underline font-extrabold">Kiểm tra ngay →</router-link>
+    <div v-if="payroll.totals.total_flagged_shifts > 0" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-amber-900">
+      <span class="inline-flex items-center gap-2">
+        <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0" />
+        <span>Có {{ payroll.totals.total_flagged_shifts }} ca có cảnh báo chưa duyệt trong kỳ lương này. Bạn nên kiểm tra ở mục Chấm công trước khi chốt trả lương.</span>
+      </span>
+      <router-link to="/admin/attendance" class="text-brand-700 underline font-bold">Kiểm tra ngay →</router-link>
     </div>
 
     <!-- KPI Cards -->
@@ -70,7 +74,10 @@
         <div class="text-lg sm:text-2xl font-black text-emerald-700 mt-0.5 break-words">{{ formatPrice(payroll.totals.total_net_pay) }}</div>
       </div>
       <div class="col-span-2 md:col-span-1 p-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 shadow-2xs">
-        <div class="text-[11px] font-bold text-indigo-700 uppercase">💸 Lương Đã Trả Trong Kỳ</div>
+        <div class="text-[11px] font-bold text-indigo-700 uppercase inline-flex items-center gap-1">
+          <Banknote class="w-3.5 h-3.5 shrink-0" />
+          <span>Lương Đã Trả Trong Kỳ</span>
+        </div>
         <div class="text-lg sm:text-2xl font-black text-indigo-700 mt-0.5 break-words">{{ formatPrice(payroll.totals.total_paid_pay || 0) }}</div>
         <div class="text-[11px] font-semibold text-indigo-600 mt-0.5">
           {{ payroll.totals.paid_payments_count || 0 }} phiếu đã trả · Còn chưa trả: <strong>{{ formatPrice(payroll.totals.total_unpaid_pay || 0) }}</strong>
@@ -142,9 +149,10 @@
             <td class="py-3.5 px-3 text-right">
               <button
                 @click="openPayslipModal(it)"
-                class="px-3.5 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-extrabold text-xs"
+                class="px-3.5 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-semibold text-xs inline-flex items-center gap-1.5"
               >
-                📄 Xem & Xuất
+                <FileText class="w-3.5 h-3.5" />
+                <span>Xem &amp; Xuất</span>
               </button>
             </td>
           </tr>
@@ -176,8 +184,9 @@
               Còn chưa trả: {{ formatPrice(it.unpaid_amount) }}
             </div>
           </div>
-          <button @click="openPayslipModal(it)" class="px-4 py-2 rounded-xl bg-brand-500 text-white font-extrabold text-xs">
-            📄 Phiếu lương
+          <button @click="openPayslipModal(it)" class="px-4 py-2 rounded-xl bg-brand-500 text-white font-semibold text-xs inline-flex items-center gap-1.5">
+            <FileText class="w-3.5 h-3.5" />
+            <span>Phiếu lương</span>
           </button>
         </div>
       </div>
@@ -193,7 +202,9 @@
               Kỳ: {{ formatDateVN(activePayslip.period_start) }} – {{ formatDateVN(activePayslip.period_end) }} · {{ roleStatusLabel(activePayslip) }}
             </p>
           </div>
-          <button @click="closePayslip" class="w-9 h-9 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
+          <button @click="closePayslip" class="w-9 h-9 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-5 overflow-y-auto">
@@ -234,8 +245,9 @@
                     alt="VietQR Lương"
                     class="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl object-contain bg-white p-1.5 border border-blue-200 shadow-2xs cursor-zoom-in group-hover:scale-[1.02] transition"
                   />
-                  <span class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-blue-200 text-[11px] font-extrabold text-blue-700 shadow-2xs group-hover:bg-blue-600 group-hover:text-white transition">
-                    🔍 Phóng to mã QR
+                  <span class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-blue-200 text-[11px] font-bold text-blue-700 shadow-2xs group-hover:bg-blue-600 group-hover:text-white transition">
+                    <ZoomIn class="w-3.5 h-3.5" />
+                    <span>Phóng to mã QR</span>
                   </span>
                 </button>
                 <div class="text-[11px] font-bold text-blue-900 mt-1.5">
@@ -288,7 +300,10 @@
 
           <!-- Thưởng / Phụ cấp / Phạt / Ứng lương -->
           <div class="p-4 rounded-2xl bg-surface border border-gray-200/80 space-y-3">
-            <h4 class="font-extrabold text-sm text-textmain">➕ Thưởng / Phụ Cấp / Phạt / Ứng Lương Trong Kỳ</h4>
+            <h4 class="font-bold text-sm text-textmain inline-flex items-center gap-1.5">
+              <Plus class="w-4 h-4 text-brand-600" />
+              <span>Thưởng / Phụ Cấp / Phạt / Ứng Lương Trong Kỳ</span>
+            </h4>
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <select v-model="adjForm.type" class="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold">
                 <option value="bonus">+ Thưởng</option>
@@ -317,7 +332,9 @@
                   <span :class="['font-black', (ad.type === 'deduction' || ad.type === 'advance') ? 'text-red-600' : 'text-emerald-600']">
                     {{ (ad.type === 'deduction' || ad.type === 'advance') ? '-' : '+' }}{{ formatPrice(ad.amount) }}
                   </span>
-                  <button @click="deleteAdjustment(ad.id)" :disabled="deletingAdjId === ad.id" class="text-red-500 font-bold px-1 disabled:opacity-40">✕</button>
+                  <button @click="deleteAdjustment(ad.id)" :disabled="deletingAdjId === ad.id" class="text-red-500 p-1 disabled:opacity-40">
+                    <X class="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -340,17 +357,20 @@
             <button
               @click="markPaid"
               :disabled="isMarkingPaid"
-              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shrink-0 disabled:opacity-50"
+              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shrink-0 disabled:opacity-50 inline-flex items-center gap-1.5"
             >
-              {{ isMarkingPaid ? 'Đang xử lý...' : (activePayslip.is_paid ? '🔄 Cập nhật thanh toán' : '✅ Đánh Dấu Đã Trả Lương') }}
+              <RefreshCw v-if="activePayslip.is_paid" class="w-3.5 h-3.5" />
+              <CheckCircle2 v-else class="w-3.5 h-3.5" />
+              <span>{{ isMarkingPaid ? 'Đang xử lý...' : (activePayslip.is_paid ? 'Cập nhật thanh toán' : 'Đánh Dấu Đã Trả Lương') }}</span>
             </button>
           </div>
         </div>
 
         <div class="p-4 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-between gap-2 shrink-0">
           <div class="flex gap-2">
-            <button @click="downloadPayslipImage" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs">
-              📸 Tải Ảnh Phiếu Lương (Gửi Zalo)
+            <button @click="downloadPayslipImage" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs inline-flex items-center gap-1.5">
+              <ImageDown class="w-4 h-4 shrink-0" />
+              <span>Tải Ảnh Phiếu Lương (Gửi Zalo)</span>
             </button>
           </div>
           <button @click="closePayslip" class="px-5 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm text-gray-600">
@@ -380,9 +400,9 @@
           <button
             type="button"
             @click="showQrZoom = false"
-            class="w-8 h-8 rounded-full bg-gray-100 font-bold text-gray-500 shrink-0"
+            class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 shrink-0 flex items-center justify-center"
           >
-            ✕
+            <X class="w-4 h-4" />
           </button>
         </div>
 
@@ -413,6 +433,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { FileSpreadsheet, AlertTriangle, Banknote, FileText, X, ZoomIn, Plus, RefreshCw, CheckCircle2, ImageDown } from 'lucide-vue-next'
 import {
   getTodayVN,
   getCurrentMonthVN,
@@ -515,10 +536,10 @@ const roleStatusLabel = (it) => {
 }
 
 const adjLabel = (t) => ({
-  bonus: '🎁 Thưởng',
-  allowance: '🚌 Phụ cấp',
-  deduction: '⚠️ Phạt / Trừ',
-  advance: '💸 Ứng lương'
+  bonus: 'Thưởng',
+  allowance: 'Phụ cấp',
+  deduction: 'Phạt / Trừ',
+  advance: 'Ứng lương'
 }[t] || t)
 
 const fetchPayroll = async () => {

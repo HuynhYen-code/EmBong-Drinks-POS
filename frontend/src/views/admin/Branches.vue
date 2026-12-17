@@ -32,7 +32,10 @@
                 <h3 class="font-extrabold text-base text-textmain">{{ br.name }}</h3>
                 <span v-if="!br.is_active" class="px-2 py-0.5 rounded bg-gray-200 text-gray-600 text-[10px] font-bold">Đang ẩn</span>
               </div>
-              <p class="text-xs text-gray-500 font-semibold mt-1">📍 {{ br.address || 'Chưa cập nhật địa chỉ' }}</p>
+              <p class="text-xs text-gray-500 font-medium mt-1 inline-flex items-center gap-1">
+                <MapPin class="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <span>{{ br.address || 'Chưa cập nhật địa chỉ' }}</span>
+              </p>
             </div>
             <button
               @click="openBranchModal(br)"
@@ -125,7 +128,10 @@
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
       <!-- Lương & Chấm công -->
       <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-gray-100 space-y-4">
-        <h3 class="text-lg font-extrabold text-textmain">💵 Quy Định Lương & Đối Soát Ca</h3>
+        <h3 class="text-lg font-bold text-textmain inline-flex items-center gap-2">
+          <Banknote class="w-5 h-5 text-brand-600 shrink-0" />
+          <span>Quy Định Lương &amp; Đối Soát Ca</span>
+        </h3>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -170,7 +176,10 @@
 
         <div class="pt-3 border-t border-gray-100 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <label class="text-xs font-extrabold text-gray-700 uppercase">📨 Bot Telegram Nhận Báo Cáo Đầu / Cuối Ca</label>
+            <label class="text-xs font-bold text-gray-700 uppercase inline-flex items-center gap-1.5">
+              <Send class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span>Bot Telegram Nhận Báo Cáo Đầu / Cuối Ca</span>
+            </label>
             <button type="button" @click="testTelegram" :disabled="isTestingTg" class="text-xs font-bold text-blue-600 hover:underline shrink-0">
               {{ isTestingTg ? 'Đang gửi...' : 'Gửi tin nhắn thử' }}
             </button>
@@ -185,9 +194,10 @@
         <button
           @click="saveSettings"
           :disabled="isSavingSettings"
-          class="w-full py-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm shadow-sm disabled:opacity-60"
+          class="w-full py-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm shadow-sm disabled:opacity-60 inline-flex items-center justify-center gap-2"
         >
-          {{ isSavingSettings ? 'Đang lưu cấu hình...' : '💾 Lưu Quy Định & Telegram' }}
+          <Save class="w-4 h-4 shrink-0" />
+          <span>{{ isSavingSettings ? 'Đang lưu cấu hình...' : 'Lưu Quy Định & Telegram' }}</span>
         </button>
       </div>
 
@@ -195,8 +205,11 @@
       <div class="space-y-5">
         <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-gray-100 space-y-4">
           <div>
-            <h3 class="text-lg font-extrabold text-textmain">📦 Danh Mục Check Nguyên Liệu Đầu / Cuối Ca</h3>
-            <p class="text-xs text-gray-500 font-medium mt-0.5">Kéo thả, bấm ▲ ▼ để sắp xếp thứ tự hoặc sửa tên trực tiếp rồi bấm Lưu</p>
+            <h3 class="text-lg font-bold text-textmain inline-flex items-center gap-2">
+              <ListChecks class="w-5 h-5 text-brand-600 shrink-0" />
+              <span>Danh Mục Check Nguyên Liệu Đầu / Cuối Ca</span>
+            </h3>
+            <p class="text-xs text-gray-500 font-medium mt-0.5">Kéo thả hoặc dùng nút lên/xuống để sắp xếp thứ tự, sửa tên trực tiếp rồi bấm Lưu</p>
           </div>
 
           <div class="flex gap-2">
@@ -260,9 +273,9 @@
                   type="button"
                   @click="checklistList.splice(idx, 1)"
                   title="Xóa mục này"
-                  class="px-2 h-7 rounded-lg text-red-500 text-xs font-bold hover:bg-red-50"
+                  class="px-2 h-7 rounded-lg text-red-500 hover:bg-red-50 flex items-center justify-center"
                 >
-                  ✕
+                  <X class="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -271,15 +284,19 @@
           <button
             @click="saveChecklistOnly"
             :disabled="isSavingSettings"
-            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm inline-flex items-center justify-center gap-2"
           >
-            💾 Lưu Danh Mục Checklist
+            <Save class="w-4 h-4 shrink-0" />
+            <span>Lưu Danh Mục Checklist</span>
           </button>
         </div>
 
         <!-- Đổi mật khẩu Chủ quán -->
         <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-gray-100 space-y-3">
-          <h3 class="text-base font-extrabold text-textmain">🔐 Đổi Mật Khẩu Quản Trị (Chủ Quán)</h3>
+          <h3 class="text-base font-bold text-textmain inline-flex items-center gap-2">
+            <KeyRound class="w-4 h-4 text-gray-600 shrink-0" />
+            <span>Đổi Mật Khẩu Quản Trị (Chủ Quán)</span>
+          </h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input v-model="pwForm.current_password" type="password" placeholder="Mật khẩu hiện tại..." class="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold" />
             <input v-model="pwForm.new_password" type="password" placeholder="Mật khẩu mới (>= 4 ký tự)..." class="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold" />
@@ -296,7 +313,9 @@
       <div class="bg-white rounded-3xl w-full max-w-lg max-h-[92dvh] overflow-hidden flex flex-col shadow-2xl">
         <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-surface">
           <h3 class="font-extrabold text-lg text-textmain">{{ branchForm.id ? 'Cập Nhật Chi Nhánh' : 'Thêm Chi Nhánh Mới' }}</h3>
-          <button @click="showBranchModal = false" class="w-8 h-8 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
+          <button @click="showBranchModal = false" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-3.5 overflow-y-auto">
@@ -319,7 +338,10 @@
           <!-- GPS -->
           <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-emerald-800">📍 Tọa độ GPS chống chấm công từ xa</span>
+              <span class="text-xs font-bold text-emerald-800 inline-flex items-center gap-1.5">
+                <MapPin class="w-3.5 h-3.5 shrink-0" />
+                <span>Tọa độ GPS chống chấm công từ xa</span>
+              </span>
               <button type="button" @click="fillCurrentLocation" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
                 Lấy vị trí hiện tại
               </button>
@@ -346,7 +368,10 @@
 
           <!-- VietQR riêng chi nhánh -->
           <div class="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-2">
-            <div class="text-xs font-extrabold text-blue-800">🏦 Tài khoản nhận VietQR riêng (Để trống nếu dùng chung)</div>
+            <div class="text-xs font-bold text-blue-800 inline-flex items-center gap-1.5">
+              <Landmark class="w-3.5 h-3.5 shrink-0" />
+              <span>Tài khoản nhận VietQR riêng (Để trống nếu dùng chung)</span>
+            </div>
             <select v-model="branchForm.bank_bin" @change="onBranchBankChange" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold">
               <option value="">-- Dùng chung hệ thống --</option>
               <option v-for="b in VIETQR_BANKS" :key="b.bin" :value="b.bin">{{ b.name }}</option>
@@ -408,7 +433,10 @@
         <!-- Giờ riêng theo từng chi nhánh -->
         <div class="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2.5">
           <div>
-            <div class="text-xs font-extrabold text-indigo-900">🏪 Giờ riêng theo từng chi nhánh (Không bắt buộc)</div>
+            <div class="text-xs font-bold text-indigo-900 inline-flex items-center gap-1.5">
+              <Clock class="w-3.5 h-3.5 shrink-0" />
+              <span>Giờ riêng theo từng chi nhánh (Không bắt buộc)</span>
+            </div>
             <p class="text-[11px] text-indigo-700/80 font-medium">Để trống nếu chi nhánh chạy theo khung giờ mặc định ở trên.</p>
           </div>
           <div
@@ -444,6 +472,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { MapPin, Banknote, Send, Save, ListChecks, X, KeyRound, Landmark, Clock } from 'lucide-vue-next'
 import { showToast, VIETQR_BANKS, getShiftTimeForBranch } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { loadBranches } from '../../utils/branchStore'

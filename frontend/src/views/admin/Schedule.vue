@@ -11,75 +11,92 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button @click="shiftWeek(-7)" class="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-xs">◀ Tuần trước</button>
-          <button @click="goThisWeek" class="px-3 py-2 rounded-xl bg-brand-50 text-brand-700 border border-brand-200 font-bold text-xs">Tuần này</button>
-          <button @click="goNextWeek" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs">Tuần sau</button>
-          <button @click="shiftWeek(7)" class="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-xs">Tuần sau nữa ▶</button>
+          <button @click="shiftWeek(-7)" class="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-semibold text-xs inline-flex items-center gap-1">
+            <ChevronLeft class="w-3.5 h-3.5" />
+            <span>Tuần trước</span>
+          </button>
+          <button @click="goThisWeek" class="px-3 py-2 rounded-xl bg-brand-50 text-brand-700 border border-brand-200 font-semibold text-xs">Tuần này</button>
+          <button @click="goNextWeek" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-xs">Tuần sau</button>
+          <button @click="shiftWeek(7)" class="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-semibold text-xs inline-flex items-center gap-1">
+            <span>Tuần sau nữa</span>
+            <ChevronRight class="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
       <!-- Period Banner + Actions -->
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-gray-100">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="text-sm sm:text-base font-black text-brand-700">
-            📅 Tuần: {{ formatDateVN(weekData.week_dates[0]) }} – {{ formatDateVN(weekData.week_dates[6]) }}
+          <span class="text-sm sm:text-base font-bold text-brand-700 inline-flex items-center gap-1.5">
+            <CalendarDays class="w-4 h-4 shrink-0" />
+            <span>Tuần: {{ formatDateVN(weekData.week_dates[0]) }} – {{ formatDateVN(weekData.week_dates[6]) }}</span>
           </span>
           <span
             v-if="weekData.schedules.length > 0"
             :class="[
-              'px-2.5 py-0.5 rounded-full text-xs font-extrabold',
+              'px-2.5 py-0.5 rounded-full text-xs font-bold',
               weekData.is_published ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
             ]"
           >
-            {{ weekData.is_published ? '✓ Đã công bố cho nhân viên' : '📝 Bản nháp (Chưa công bố)' }}
+            {{ weekData.is_published ? 'Đã công bố cho nhân viên' : 'Bản nháp (Chưa công bố)' }}
           </span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <button
             @click="showAutoModal = true"
-            class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-xs shadow-sm"
+            class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs shadow-sm inline-flex items-center gap-1.5"
           >
-            ✨ Xếp Ca Tự Động Theo Tỉ Lệ
+            <Sparkles class="w-3.5 h-3.5 shrink-0" />
+            <span>Xếp Ca Tự Động Theo Tỉ Lệ</span>
           </button>
           <button
             @click="togglePublish"
             :disabled="weekData.schedules.length === 0 || isPublishing"
             :class="[
-              'px-4 py-2.5 rounded-xl font-extrabold text-xs border transition disabled:opacity-50',
+              'px-4 py-2.5 rounded-xl font-semibold text-xs border transition disabled:opacity-50 inline-flex items-center gap-1.5',
               weekData.is_published
                 ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                 : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
             ]"
           >
-            {{ isPublishing ? 'Đang cập nhật...' : (weekData.is_published ? 'Ẩn Lịch (Về Nháp)' : '📢 Công Bố Lịch Tuần') }}
+            <Send v-if="!weekData.is_published" class="w-3.5 h-3.5 shrink-0" />
+            <span>{{ isPublishing ? 'Đang cập nhật...' : (weekData.is_published ? 'Ẩn Lịch (Về Nháp)' : 'Công Bố Lịch Tuần') }}</span>
           </button>
           <button
             @click="exportScheduleImage"
-            class="px-3.5 py-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-extrabold text-xs"
+            class="px-3.5 py-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-semibold text-xs inline-flex items-center gap-1.5"
           >
-            📸 Tải Ảnh Lịch (Zalo)
+            <ImageDown class="w-3.5 h-3.5 shrink-0" />
+            <span>Tải Ảnh Lịch (Zalo)</span>
           </button>
           <button
             @click="exportScheduleExcel"
-            class="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-extrabold text-xs"
+            class="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold text-xs inline-flex items-center gap-1.5"
           >
-            📥 Xuất Excel
+            <FileSpreadsheet class="w-3.5 h-3.5 shrink-0" />
+            <span>Xuất Excel</span>
           </button>
         </div>
       </div>
     </div>
 
     <!-- Cảnh báo ca chưa xếp được (nếu có) -->
-    <div v-if="unfilledSlots.length > 0" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-bold">
-      ⚠️ Có {{ unfilledSlots.length }} vị trí ca chưa tìm được nhân viên rảnh phù hợp:
-      {{ unfilledSlots.map(u => `${u.branch_code} ${formatDateVN(u.work_date)} (${u.shift_name})`).join(', ') }}
+    <div v-if="unfilledSlots.length > 0" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold flex items-start gap-2">
+      <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+      <span>
+        Có {{ unfilledSlots.length }} vị trí ca chưa tìm được nhân viên rảnh phù hợp:
+        {{ unfilledSlots.map(u => `${u.branch_code} ${formatDateVN(u.work_date)} (${u.shift_name})`).join(', ') }}
+      </span>
     </div>
 
     <!-- Bảng Tỉ lệ Công Bằng & Lịch Rảnh Nhân Viên -->
     <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-2xs border border-gray-100 space-y-3">
       <div class="flex items-center justify-between flex-wrap gap-2">
-        <h3 class="font-extrabold text-base sm:text-lg text-textmain">⚖️ Bảng Thống Kê Tỉ Lệ Xếp Ca Công Bằng</h3>
+        <h3 class="font-bold text-base sm:text-lg text-textmain inline-flex items-center gap-2">
+          <Scale class="w-4 h-4 text-brand-600 shrink-0" />
+          <span>Bảng Thống Kê Tỉ Lệ Xếp Ca Công Bằng</span>
+        </h3>
         <span class="text-xs text-gray-400 font-semibold">Mục tiêu: Đăng ký rảnh nhiều ca hơn → Được xếp nhiều ca hơn tương ứng</span>
       </div>
 
@@ -183,17 +200,18 @@
                         @click="toggleLock(item)"
                         :disabled="mutatingScheduleId === item.id"
                         :title="item.is_locked ? 'Đang khóa (Auto-xếp sẽ giữ nguyên)' : 'Bấm để khóa ca'"
-                        class="opacity-70 hover:opacity-100 disabled:opacity-40"
+                        class="opacity-75 hover:opacity-100 disabled:opacity-40 p-0.5"
                       >
-                        {{ item.is_locked ? '🔒' : '🔓' }}
+                        <Lock v-if="item.is_locked" class="w-3 h-3" />
+                        <Unlock v-else class="w-3 h-3" />
                       </button>
                       <button
                         type="button"
                         @click="removeAssignment(item.id)"
                         :disabled="mutatingScheduleId === item.id"
-                        class="text-red-500 hover:text-red-700 font-black px-0.5 disabled:opacity-40"
+                        class="text-red-500 hover:text-red-700 p-0.5 disabled:opacity-40"
                       >
-                        ✕
+                        <X class="w-3 h-3" />
                       </button>
                     </div>
                   </div>
@@ -223,11 +241,16 @@
             </h3>
             <p class="text-xs text-gray-500 font-semibold">{{ formatDateVN(assignTarget.date) }}</p>
           </div>
-          <button @click="assignTarget = null" class="w-8 h-8 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
+          <button @click="assignTarget = null" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-4 space-y-3 overflow-y-auto">
-          <div class="text-xs font-extrabold text-emerald-700 uppercase">🟢 Nhân viên đã đăng ký rảnh ca này:</div>
+          <div class="text-xs font-bold text-emerald-700 uppercase inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Nhân viên đã đăng ký rảnh ca này:</span>
+          </div>
           <div v-if="assignCandidates.free.length === 0" class="text-xs text-gray-400 italic py-2">
             Chưa có nhân viên nào đăng ký rảnh khung giờ này.
           </div>
@@ -267,9 +290,12 @@
     <!-- Modal Tùy chọn Xếp Ca Tự Động -->
     <div v-if="showAutoModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
       <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
-        <h3 class="font-extrabold text-lg text-textmain">✨ Xếp Ca Tự Động Theo Tỉ Lệ</h3>
+        <h3 class="font-bold text-lg text-textmain inline-flex items-center gap-2">
+          <Sparkles class="w-5 h-5 text-brand-600 shrink-0" />
+          <span>Xếp Ca Tự Động Theo Tỉ Lệ</span>
+        </h3>
         <p class="text-xs text-gray-500 leading-relaxed font-medium">
-          Thuật toán sẽ giữ nguyên các ca đã khóa (🔒), ưu tiên chi nhánh chính của nhân viên, tránh trùng giờ 2 chi nhánh và chia đều số ca tỉ lệ thuận theo số ca rảnh mỗi bạn đã đăng ký.
+          Thuật toán sẽ giữ nguyên các ca đã khóa, ưu tiên chi nhánh chính của nhân viên, tránh trùng giờ 2 chi nhánh và chia đều số ca tỉ lệ thuận theo số ca rảnh mỗi bạn đã đăng ký.
         </p>
 
         <div class="space-y-2.5 bg-gray-50 p-3.5 rounded-2xl border border-gray-200/80 text-xs font-bold text-gray-700">
@@ -296,6 +322,20 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import {
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  Sparkles,
+  Send,
+  ImageDown,
+  FileSpreadsheet,
+  AlertTriangle,
+  Scale,
+  Lock,
+  Unlock,
+  X
+} from 'lucide-vue-next'
 import { getTodayVN, getWeekStartVN, addDaysStr, formatDateVN, showToast, getShiftTimeForBranch } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { downloadSchedulePng } from '../../utils/imageExport'

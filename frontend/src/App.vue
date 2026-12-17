@@ -17,8 +17,10 @@
               : 'bg-brand-600/95 text-white border-brand-500'
         ]"
       >
-        <span class="text-lg shrink-0">
-          {{ toast.type === 'error' ? '⚠️' : toast.type === 'warning' ? '🔔' : '✅' }}
+        <span class="shrink-0">
+          <AlertCircle v-if="toast.type === 'error'" class="w-5 h-5" />
+          <AlertTriangle v-else-if="toast.type === 'warning'" class="w-5 h-5" />
+          <CheckCircle2 v-else class="w-5 h-5" />
         </span>
         <span class="flex-1 leading-snug">{{ toast.message }}</span>
       </div>
@@ -28,6 +30,7 @@
 
 <script setup>
 import { onMounted } from 'vue'
+import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-vue-next'
 import { API_BASE, toasts, dismissToast } from './utils/helpers'
 
 onMounted(() => {

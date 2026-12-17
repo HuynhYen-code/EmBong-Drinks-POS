@@ -2,8 +2,8 @@
   <div class="space-y-5 pb-12">
     <!-- Banner Cảnh báo nhân viên đủ 7 buổi thử việc cần xét lên Chính thức -->
     <div v-if="promotionCandidates.length > 0" class="bg-gradient-to-r from-amber-50 to-emerald-50 border border-amber-200 rounded-3xl p-4 sm:p-5 space-y-3">
-      <div class="flex items-center gap-2 text-amber-800 font-extrabold text-sm sm:text-base">
-        <span>🎉</span>
+      <div class="flex items-center gap-2 text-amber-800 font-bold text-sm sm:text-base">
+        <Award class="w-5 h-5 text-amber-600 shrink-0" />
         <span>Có {{ promotionCandidates.length }} nhân viên Thử việc đã đủ số buổi để xét thăng chức Chính thức!</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -46,12 +46,15 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <input
-          v-model="searchQuery"
-          type="text"
-          placeholder="🔍 Tìm tên hoặc số điện thoại..."
-          class="px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:border-brand-500"
-        />
+        <div class="relative">
+          <Search class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Tìm tên hoặc số điện thoại..."
+            class="w-full pl-10 pr-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:border-brand-500"
+          />
+        </div>
         <select v-model="filterBranch" class="px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-700">
           <option value="all">Tất cả chi nhánh chính</option>
           <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
@@ -88,8 +91,8 @@
         <tbody class="divide-y divide-gray-100 text-sm">
           <tr v-for="emp in filteredEmployees" :key="emp.id" class="hover:bg-gray-50/70 transition">
             <td class="py-3.5 px-3">
-              <div class="font-extrabold text-textmain">{{ emp.full_name }}</div>
-              <div class="text-xs text-gray-500 font-semibold">📞 {{ emp.phone }}</div>
+              <div class="font-bold text-textmain">{{ emp.full_name }}</div>
+              <div class="text-xs text-gray-500 font-medium inline-flex items-center gap-1"><Phone class="w-3 h-3 text-gray-400" /> {{ emp.phone }}</div>
             </td>
             <td class="py-3.5 px-3">
               <span :class="['px-2.5 py-1 rounded-lg text-xs font-black text-white', emp.primary_branch_id === 1 ? 'bg-brand-500' : 'bg-indigo-600']">
@@ -125,21 +128,22 @@
             <td class="py-3.5 px-3 text-right space-x-1.5 whitespace-nowrap">
               <button
                 @click="openWarningModal(emp)"
-                class="px-2.5 py-1.5 bg-amber-50 text-amber-700 font-bold text-xs rounded-xl hover:bg-amber-100"
+                class="px-2.5 py-1.5 bg-amber-50 text-amber-700 font-semibold text-xs rounded-xl hover:bg-amber-100 inline-flex items-center gap-1"
                 title="Gửi biên bản cảnh báo / phạt"
               >
-                ⚠️ Biên bản
+                <AlertTriangle class="w-3.5 h-3.5" />
+                <span>Biên bản</span>
               </button>
               <button
                 v-if="emp.employment_status === 'probation'"
                 @click="promoteEmployee(emp)"
                 :disabled="promotingId === emp.id"
-                class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 font-bold text-xs rounded-xl hover:bg-emerald-100 disabled:opacity-50"
+                class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 font-semibold text-xs rounded-xl hover:bg-emerald-100 disabled:opacity-50"
               >
                 Lên CT
               </button>
-              <button @click="openModal(emp)" class="px-3 py-1.5 bg-blue-50 text-blue-600 font-bold text-xs rounded-xl hover:bg-blue-100">Sửa</button>
-              <button @click="deleteEmployee(emp)" :disabled="deletingEmpId === emp.id" class="px-2.5 py-1.5 bg-red-50 text-red-500 font-bold text-xs rounded-xl hover:bg-red-100 disabled:opacity-50">Xóa</button>
+              <button @click="openModal(emp)" class="px-3 py-1.5 bg-blue-50 text-blue-600 font-semibold text-xs rounded-xl hover:bg-blue-100">Sửa</button>
+              <button @click="deleteEmployee(emp)" :disabled="deletingEmpId === emp.id" class="px-2.5 py-1.5 bg-red-50 text-red-500 font-semibold text-xs rounded-xl hover:bg-red-100 disabled:opacity-50">Xóa</button>
             </td>
           </tr>
         </tbody>
@@ -152,31 +156,34 @@
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <span :class="['px-2 py-0.5 rounded text-[10px] font-black text-white', emp.primary_branch_id === 1 ? 'bg-brand-500' : 'bg-indigo-600']">
+              <span :class="['px-2 py-0.5 rounded text-[10px] font-bold text-white', emp.primary_branch_id === 1 ? 'bg-brand-500' : 'bg-indigo-600']">
                 {{ emp.primary_branch_code }}
               </span>
-              <h3 class="font-extrabold text-base text-textmain">{{ emp.full_name }}</h3>
+              <h3 class="font-bold text-base text-textmain">{{ emp.full_name }}</h3>
             </div>
-            <div class="text-xs text-gray-500 font-semibold mt-0.5">📞 {{ emp.phone }} · {{ emp.role === 'manager' ? 'Quản lý' : 'Nhân viên' }}</div>
+            <div class="text-xs text-gray-500 font-medium mt-0.5 inline-flex items-center gap-1"><Phone class="w-3 h-3 text-gray-400" /> {{ emp.phone }} · {{ emp.role === 'manager' ? 'Quản lý' : 'Nhân viên' }}</div>
           </div>
-          <span :class="['px-2.5 py-1 rounded-lg text-xs font-extrabold', statusBadgeClass(emp.employment_status)]">
+          <span :class="['px-2.5 py-1 rounded-lg text-xs font-bold', statusBadgeClass(emp.employment_status)]">
             {{ statusLabel(emp.employment_status) }}
           </span>
         </div>
 
         <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-100">
-          <span class="font-black text-brand-600">{{ formatPrice(emp.hourly_rate) }}/giờ</span>
-          <span v-if="emp.employment_status === 'probation'" class="font-bold text-amber-700">
+          <span class="font-bold text-brand-600 tabular-nums">{{ formatPrice(emp.hourly_rate) }}/giờ</span>
+          <span v-if="emp.employment_status === 'probation'" class="font-semibold text-amber-700">
             Thử việc: {{ emp.probation_shifts_completed }}/{{ emp.probation_target_shifts }} buổi
           </span>
-          <span v-else class="text-gray-400 font-semibold">{{ emp.bank_short_name }} {{ emp.bank_account_no }}</span>
+          <span v-else class="text-gray-400 font-medium">{{ emp.bank_short_name }} {{ emp.bank_account_no }}</span>
         </div>
 
         <div class="flex flex-wrap justify-end gap-2 pt-1">
-          <button @click="openWarningModal(emp)" class="px-3 py-1.5 bg-amber-50 text-amber-700 font-bold text-xs rounded-xl">⚠️ Biên bản</button>
-          <button v-if="emp.employment_status === 'probation'" @click="promoteEmployee(emp)" :disabled="promotingId === emp.id" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 font-bold text-xs rounded-xl disabled:opacity-50">Lên Chính thức</button>
-          <button @click="openModal(emp)" class="px-3.5 py-1.5 bg-blue-50 text-blue-600 font-bold text-xs rounded-xl">Sửa</button>
-          <button @click="deleteEmployee(emp)" :disabled="deletingEmpId === emp.id" class="px-3 py-1.5 bg-red-50 text-red-500 font-bold text-xs rounded-xl disabled:opacity-50">Xóa</button>
+          <button @click="openWarningModal(emp)" class="px-3 py-1.5 bg-amber-50 text-amber-700 font-semibold text-xs rounded-xl inline-flex items-center gap-1">
+            <AlertTriangle class="w-3.5 h-3.5" />
+            <span>Biên bản</span>
+          </button>
+          <button v-if="emp.employment_status === 'probation'" @click="promoteEmployee(emp)" :disabled="promotingId === emp.id" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 font-semibold text-xs rounded-xl disabled:opacity-50">Lên Chính thức</button>
+          <button @click="openModal(emp)" class="px-3.5 py-1.5 bg-blue-50 text-blue-600 font-semibold text-xs rounded-xl">Sửa</button>
+          <button @click="deleteEmployee(emp)" :disabled="deletingEmpId === emp.id" class="px-3 py-1.5 bg-red-50 text-red-500 font-semibold text-xs rounded-xl disabled:opacity-50">Xóa</button>
         </div>
       </div>
     </div>
@@ -185,8 +192,10 @@
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
       <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-xl max-h-[92dvh] overflow-hidden flex flex-col shadow-2xl">
         <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-surface shrink-0">
-          <h3 class="font-extrabold text-lg text-textmain">{{ form.id ? 'Cập Nhật Nhân Viên' : 'Thêm Nhân Viên Mới' }}</h3>
-          <button @click="showModal = false" class="w-8 h-8 rounded-full bg-gray-100 font-bold text-gray-500">✕</button>
+          <h3 class="font-bold text-lg text-textmain">{{ form.id ? 'Cập Nhật Nhân Viên' : 'Thêm Nhân Viên Mới' }}</h3>
+          <button @click="showModal = false" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-3.5 overflow-y-auto">
@@ -245,7 +254,10 @@
 
           <!-- Thông tin ngân hàng trả lương VietQR -->
           <div class="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-2.5">
-            <div class="text-xs font-extrabold text-blue-800">🏦 Số Tài Khoản Ngân Hàng (Dùng tạo mã VietQR trả lương)</div>
+            <div class="text-xs font-bold text-blue-800 inline-flex items-center gap-1.5">
+              <Landmark class="w-4 h-4 shrink-0" />
+              <span>Số Tài Khoản Ngân Hàng (Dùng tạo mã VietQR trả lương)</span>
+            </div>
             <select v-model="form.bank_bin" @change="onBankChange" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold">
               <option value="">-- Chọn ngân hàng --</option>
               <option v-for="b in VIETQR_BANKS" :key="b.bin" :value="b.bin">{{ b.name }}</option>
@@ -281,7 +293,10 @@
     <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-2xs border border-gray-100 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 class="font-extrabold text-lg text-textmain">⚠️ Lịch Sử Biên Bản Cảnh Báo &amp; Phạt</h3>
+          <h3 class="font-bold text-lg text-textmain inline-flex items-center gap-2">
+            <AlertTriangle class="w-5 h-5 text-amber-600 shrink-0" />
+            <span>Lịch Sử Biên Bản Cảnh Báo &amp; Phạt</span>
+          </h3>
           <p class="text-xs text-gray-500 font-semibold">Theo dõi trạng thái nhân viên đã đọc và tự động trừ phạt vào bảng lương</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -310,22 +325,29 @@
         >
           <div class="space-y-1 min-w-0">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span :class="['px-2 py-0.5 rounded-full text-[11px] font-black', w.severity === 'fine' ? 'bg-red-600 text-white' : 'bg-amber-500 text-white']">
-                {{ w.severity === 'fine' ? '🚨 Phạt' : '⚠️ Cảnh báo' }}
+              <span :class="['px-2 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1', w.severity === 'fine' ? 'bg-red-600 text-white' : 'bg-amber-500 text-white']">
+                <ShieldAlert v-if="w.severity === 'fine'" class="w-3 h-3" />
+                <AlertTriangle v-else class="w-3 h-3" />
+                <span>{{ w.severity === 'fine' ? 'Phạt' : 'Cảnh báo' }}</span>
               </span>
-              <span class="font-extrabold text-sm text-gray-900">{{ w.employee_name }}</span>
-              <span v-if="w.branch_code" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-bold">{{ w.branch_code }}</span>
-              <span class="text-xs font-bold text-gray-500">{{ warningCategoryLabel(w.category) }} · {{ w.incident_date }}</span>
-              <span v-if="w.acknowledged_at" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">
-                ✅ NV đã xác nhận ({{ w.acknowledged_at.slice(0, 16) }})
+              <span class="font-bold text-sm text-gray-900">{{ w.employee_name }}</span>
+              <span v-if="w.branch_code" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">{{ w.branch_code }}</span>
+              <span class="text-xs font-medium text-gray-500">{{ warningCategoryLabel(w.category) }} · {{ w.incident_date }}</span>
+              <span v-if="w.acknowledged_at" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-semibold inline-flex items-center gap-1">
+                <CheckCircle2 class="w-3 h-3" />
+                <span>NV đã xác nhận ({{ w.acknowledged_at.slice(0, 16) }})</span>
               </span>
-              <span v-else class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-bold">
-                ⏳ Chưa xác nhận
+              <span v-else class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-semibold inline-flex items-center gap-1">
+                <Clock class="w-3 h-3" />
+                <span>Chưa xác nhận</span>
               </span>
             </div>
             <div class="font-bold text-sm text-gray-800">{{ w.title }}</div>
             <p v-if="w.description" class="text-xs text-gray-600">{{ w.description }}</p>
-            <div v-if="w.employee_reply" class="text-xs text-sky-700 italic">💬 NV phản hồi: "{{ w.employee_reply }}"</div>
+            <div v-if="w.employee_reply" class="text-xs text-sky-700 italic inline-flex items-center gap-1">
+              <MessageSquare class="w-3.5 h-3.5 shrink-0" />
+              <span>NV phản hồi: "{{ w.employee_reply }}"</span>
+            </div>
           </div>
 
           <div class="flex items-center gap-3 shrink-0 self-end sm:self-center">
@@ -350,8 +372,13 @@
     <div v-if="showWarningModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
       <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92dvh] overflow-hidden flex flex-col shadow-2xl">
         <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-amber-50 shrink-0">
-          <h3 class="font-extrabold text-lg text-amber-900">⚠️ Lập Biên Bản Cảnh Báo / Phạt</h3>
-          <button @click="showWarningModal = false" class="w-8 h-8 rounded-full bg-white font-bold text-gray-500">✕</button>
+          <h3 class="font-bold text-lg text-amber-900 inline-flex items-center gap-2">
+            <AlertTriangle class="w-5 h-5 text-amber-600 shrink-0" />
+            <span>Lập Biên Bản Cảnh Báo / Phạt</span>
+          </h3>
+          <button @click="showWarningModal = false" class="w-8 h-8 rounded-full bg-white text-gray-500 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-3.5 overflow-y-auto text-sm">
@@ -373,9 +400,9 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-gray-600 mb-1">Mức độ</label>
-              <select v-model="warningForm.severity" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold">
-                <option value="warning">⚠️ Cảnh báo</option>
-                <option value="fine">🚨 Biên bản phạt</option>
+              <select v-model="warningForm.severity" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-semibold">
+                <option value="warning">Cảnh báo</option>
+                <option value="fine">Biên bản phạt</option>
               </select>
             </div>
             <div>
@@ -429,6 +456,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { Award, Search, Phone, AlertTriangle, X, Landmark, ShieldAlert, CheckCircle2, Clock, MessageSquare } from 'lucide-vue-next'
 import { formatPrice, removeAccents, showToast, getTodayVN, VIETQR_BANKS } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { branches, loadBranches } from '../../utils/branchStore'

@@ -18,12 +18,12 @@
       </div>
 
       <div class="relative">
-        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+        <Search class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Tìm nhanh nguyên liệu (VD: tra olong, sua dac, tran chau...)"
-          class="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:border-brand-500 outline-none"
+          class="w-full pl-10 pr-9 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-semibold focus:bg-white focus:border-brand-500 outline-none"
         />
       </div>
     </div>
@@ -98,7 +98,9 @@
       <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[92dvh]">
         <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-surface">
           <h2 class="text-lg sm:text-xl font-extrabold text-textmain">{{ editingId ? 'Sửa Nguyên Liệu Thô' : 'Thêm Nguyên Liệu Thô' }}</h2>
-          <button @click="closeModal" class="w-9 h-9 bg-gray-100 rounded-full font-bold text-gray-600">✕</button>
+          <button @click="closeModal" class="w-9 h-9 bg-gray-100 rounded-full text-gray-600 flex items-center justify-center">
+            <X class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-5 space-y-4 overflow-y-auto">
@@ -136,8 +138,8 @@
             </span>
           </div>
 
-          <p class="text-xs text-gray-500 leading-relaxed">
-            💡 Ví dụ: Mua 1 <strong>Gói</strong> trà giá <strong>150.000đ</strong>, bên trong gói nặng <strong>500 gram</strong> → Điền Giá nhập = 150000, Quy đổi = 500.
+          <p class="text-xs text-gray-500 leading-relaxed bg-gray-50 p-3 rounded-xl border border-gray-100">
+            <strong>Ví dụ:</strong> Mua 1 <strong>Gói</strong> trà giá <strong>150.000đ</strong>, bên trong gói nặng <strong>500 gram</strong> → Điền Giá nhập = 150000, Quy đổi = 500.
           </p>
         </div>
 
@@ -154,6 +156,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { Search, X } from 'lucide-vue-next'
 import { API_BASE, removeAccents, formatPrice, showToast } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 

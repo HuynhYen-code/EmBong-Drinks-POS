@@ -28,9 +28,9 @@
         <button
           @click="exportMonthlyReport"
           :disabled="isExporting"
-          class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center gap-2 disabled:opacity-60"
+          class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition flex items-center gap-2 disabled:opacity-60"
         >
-          <span>📥</span>
+          <Download class="w-4 h-4 shrink-0" />
           <span>{{ isExporting ? 'Đang xuất Excel...' : `Xuất Excel Tháng ${displayMonthLabel}` }}</span>
         </button>
       </div>
@@ -51,14 +51,22 @@
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-gray-500 font-bold text-xs uppercase tracking-wider">Doanh Thu Ngày</span>
-              <span class="text-xl">💰</span>
+              <div class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                <Wallet class="w-4 h-4" />
+              </div>
             </div>
-            <div class="text-2xl sm:text-3xl font-black text-brand-600 mb-3">{{ formatPrice(todayStats.revenue) }}</div>
+            <div class="text-2xl sm:text-3xl font-bold text-brand-600 mb-3 tabular-nums">{{ formatPrice(todayStats.revenue) }}</div>
           </div>
 
           <div class="pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-semibold">
-            <span class="text-emerald-600">💵 TM: <strong>{{ formatPrice(todayStats.cash_revenue) }}</strong></span>
-            <span class="text-blue-600">💳 CK: <strong>{{ formatPrice(todayStats.transfer_revenue) }}</strong></span>
+            <span class="text-emerald-600 inline-flex items-center gap-1 tabular-nums">
+              <Banknote class="w-3.5 h-3.5 shrink-0" />
+              <span>TM: <strong>{{ formatPrice(todayStats.cash_revenue) }}</strong></span>
+            </span>
+            <span class="text-blue-600 inline-flex items-center gap-1 tabular-nums">
+              <CreditCard class="w-3.5 h-3.5 shrink-0" />
+              <span>CK: <strong>{{ formatPrice(todayStats.transfer_revenue) }}</strong></span>
+            </span>
           </div>
         </div>
 
@@ -67,14 +75,16 @@
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-gray-500 font-bold text-xs uppercase tracking-wider">Số Ly Bán Ra</span>
-              <span class="text-xl">🥤</span>
+              <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <CupSoda class="w-4 h-4" />
+              </div>
             </div>
-            <div class="text-2xl sm:text-3xl font-black text-emerald-600 mb-3">
-              {{ todayStats.cups }} <span class="text-sm font-bold text-gray-400">ly</span>
+            <div class="text-2xl sm:text-3xl font-bold text-emerald-600 mb-3 tabular-nums">
+              {{ todayStats.cups }} <span class="text-sm font-semibold text-gray-400">ly</span>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-gray-100 text-xs font-medium text-gray-400">
+          <div class="pt-3 border-t border-gray-100 text-xs font-medium text-gray-400 tabular-nums">
             Trung bình: {{ selectedDayOrdersCount > 0 ? formatPrice(Math.round(todayStats.revenue / selectedDayOrdersCount)) : '0 ₫' }} / đơn
           </div>
         </div>
@@ -84,12 +94,14 @@
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-gray-500 font-bold text-xs uppercase tracking-wider">Lợi Nhuận Gộp</span>
-              <span class="text-xl">📈</span>
+              <div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <TrendingUp class="w-4 h-4" />
+              </div>
             </div>
-            <div class="text-2xl sm:text-3xl font-black text-brand-600 mb-3">{{ formatPrice(todayStats.profit) }}</div>
+            <div class="text-2xl sm:text-3xl font-bold text-brand-600 mb-3 tabular-nums">{{ formatPrice(todayStats.profit) }}</div>
           </div>
 
-          <div class="pt-3 border-t border-gray-100 text-xs font-semibold text-orange-500 flex justify-between">
+          <div class="pt-3 border-t border-gray-100 text-xs font-semibold text-orange-500 flex justify-between tabular-nums">
             <span>Giá vốn (COGS):</span>
             <strong>{{ formatPrice(todayStats.cogs) }}</strong>
           </div>
@@ -100,9 +112,11 @@
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-gray-500 font-bold text-xs uppercase tracking-wider">Két Tiền Cuối Ngày</span>
-              <span class="text-xl">🏦</span>
+              <div class="w-8 h-8 rounded-xl bg-gray-100 text-gray-700 flex items-center justify-center shrink-0">
+                <Landmark class="w-4 h-4" />
+              </div>
             </div>
-            <div class="text-2xl sm:text-3xl font-black text-gray-800 mb-3">{{ formatPrice(dailyCashSummary.expected_ending_cash) }}</div>
+            <div class="text-2xl sm:text-3xl font-bold text-gray-800 mb-3 tabular-nums">{{ formatPrice(dailyCashSummary.expected_ending_cash) }}</div>
           </div>
 
           <div class="pt-3 border-t border-gray-100 text-xs flex justify-between text-gray-500 font-semibold">
@@ -151,7 +165,10 @@
       <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
           <div>
-            <span class="text-xs uppercase font-black tracking-widest text-brand-600 block mb-1">📅 Thống Kê Lũy Kế Theo Tháng</span>
+            <span class="text-xs uppercase font-bold tracking-wider text-brand-700 inline-flex items-center gap-1.5 mb-1">
+              <Calendar class="w-3.5 h-3.5 shrink-0" />
+              <span>Thống Kê Lũy Kế Theo Tháng</span>
+            </span>
             <div class="flex items-center gap-2.5 flex-wrap">
               <h3 class="text-xl sm:text-2xl font-black text-textmain">Tháng {{ displayMonthLabel }}</h3>
               <input
@@ -207,9 +224,10 @@
             <button
               @click="exportMonthlyReport"
               :disabled="isExporting"
-              class="mt-0.5 text-[11px] font-extrabold text-emerald-700 hover:underline flex items-center gap-1 disabled:opacity-50"
+              class="mt-0.5 text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 disabled:opacity-50"
             >
-              📥 {{ isExporting ? 'Đang xuất Excel...' : 'Tải file Excel chi tiết →' }}
+              <Download class="w-3.5 h-3.5 shrink-0" />
+              <span>{{ isExporting ? 'Đang xuất Excel...' : 'Tải file Excel chi tiết →' }}</span>
             </button>
           </div>
         </div>
@@ -319,7 +337,10 @@
     <div class="bg-white p-5 sm:p-7 rounded-3xl shadow-2xs border border-gray-100">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div>
-          <h3 class="text-lg sm:text-xl font-extrabold text-textmain">📊 Chi Tiết Số Lượng Từng Món Bán Được</h3>
+          <h3 class="text-lg sm:text-xl font-bold text-textmain inline-flex items-center gap-2">
+            <BarChart3 class="w-5 h-5 text-brand-600 shrink-0" />
+            <span>Chi Tiết Số Lượng Từng Món Bán Được</span>
+          </h3>
           <p class="text-xs text-gray-400 font-semibold mt-0.5">Phân tích sản lượng từng món & size</p>
         </div>
 
@@ -441,13 +462,15 @@
               <div class="flex items-center gap-2">
                 <span
                   :class="[
-                    'px-2 py-0.5 rounded-md text-[11px] font-extrabold',
+                    'px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1',
                     order.payment_method === 'transfer'
                       ? 'bg-blue-100 text-blue-700'
                       : 'bg-emerald-100 text-emerald-700'
                   ]"
                 >
-                  {{ order.payment_method === 'transfer' ? '💳 CK' : '💵 TM' }}
+                  <CreditCard v-if="order.payment_method === 'transfer'" class="w-3 h-3" />
+                  <Banknote v-else class="w-3 h-3" />
+                  <span>{{ order.payment_method === 'transfer' ? 'CK' : 'TM' }}</span>
                 </span>
                 <span class="text-gray-400 font-bold text-xs">{{ order.time }}</span>
               </div>
@@ -477,8 +500,9 @@
                 </div>
 
                 <!-- Ghi chú pha chế của món -->
-                <div v-if="item.note" class="text-[11px] text-amber-700 font-semibold pl-3">
-                  📝 {{ item.note }}
+                <div v-if="item.note" class="text-[11px] text-amber-700 font-semibold pl-3 inline-flex items-center gap-1">
+                  <FileText class="w-3 h-3 shrink-0" />
+                  <span>{{ item.note }}</span>
                 </div>
               </li>
             </ul>
@@ -512,6 +536,7 @@
 
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
+import { Download, Wallet, Banknote, CreditCard, CupSoda, TrendingUp, Landmark, Calendar, BarChart3, FileText } from 'lucide-vue-next'
 import { getTodayVN, getCurrentMonthVN, formatPrice, showToast } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { branches, selectedAdminBranchId, setAdminBranch } from '../../utils/branchStore'
