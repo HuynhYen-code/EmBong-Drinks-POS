@@ -1476,15 +1476,16 @@ exports.exportMonthlyExcel = async (req, res) => {
     }
 };
 
-// Danh sách đơn hàng chỉ đọc trong ca đang mở (hoặc trong ngày nếu là Admin / chưa mở ca)
+// Danh sách đơn hàng chỉ đọc trong ca đang mở (Nhân viên chỉ xem tối đa 5 đơn gần nhất, ẩn hoàn toàn tiền & doanh thu; Chủ quán xem đầy đủ)
 exports.getPosShiftOrders = async (req, res) => {
     try {
         await ensureOrdersColumns().catch(() => {});
+        const isAdmin = Boolean(req.auth && req.auth.role === 'admin');
         const validBranchId = Math.max(1, parseInt(req.query.branch_id, 10) || req.employee?.branch_id || 1);
         const todayStr = getVietnamDateStr();
 
         let openShift = null;
-        if (req.auth && req.auth.role === 'staff' && req.auth.employee_id) {
+        if (!isAdmin && req.auth && req.auth.role === 'staff' && req.auth.employee_id) {
             const [openRows] = await db.query(
                 `SELECT id, DATE_FORMAT(checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at, DATE_FORMAT(work_date, '%Y-%m-%d') as work_date
                  FROM shift_attendances
@@ -1508,6 +1509,77 @@ exports.getPosShiftOrders = async (req, res) => {
             scope = 'today';
             scopeWhere = 'o.branch_id = ? AND o.created_at >= ? AND o.created_at <= ?';
             scopeParams = [validBranchId, `${todayStr} 00:00:00`, `${todayStr} 23:59:59`];
+        }
+
+        if (!isAdmin) {
+            // Phương án 2: Nhân viên chỉ xem 5 đơn gần nhất gồm mã đơn, giờ, món/size/topping/ghi chú; ẩn toàn bộ tổng tiền & số ly
+            const [orders] = await db.query(`
+                SELECT o.id, o.branch_id, b.code AS branch_code, b.name AS branch_name,
+                       o.order_note,
+                       DATE_FORMAT(o.created_at, '%H:%i:%s') AS time,
+                       o.created_at
+                FROM orders o
+                LEFT JOIN branches b ON o.branch_id = b.id
+                WHERE ${scopeWhere}
+                ORDER BY o.created_at DESC
+                LIMIT 5
+            `, scopeParams);
+
+            const orderIds = orders.map(o => o.id);
+            let details = [];
+            let toppings = [];
+            if (orderIds.length > 0) {
+                const ph = orderIds.map(() => '?').join(',');
+                [[details], [toppings]] = await Promise.all([
+                    db.query(`
+                        SELECT od.id AS order_detail_id, od.order_id, m.name, od.size_name, od.quantity, od.note
+                        FROM order_details od
+                        JOIN menu_items m ON od.menu_item_id = m.id
+                        WHERE od.order_id IN (${ph})
+                    `, orderIds),
+                    db.query(`
+                        SELECT od.order_id, od.id AS od_id, t.name, odt.quantity
+                        FROM order_detail_toppings odt
+                        JOIN toppings t ON odt.topping_id = t.id
+                        JOIN order_details od ON odt.order_detail_id = od.id
+                        WHERE od.order_id IN (${ph})
+                    `, orderIds)
+                ]);
+            }
+
+            const rawDetailsByOrder = assembleOrderDetails(details, toppings);
+            const sanitizedOrders = orders.map(o => ({
+                id: o.id,
+                branch_id: o.branch_id,
+                branch_code: o.branch_code || `CN${o.branch_id}`,
+                branch_name: o.branch_name || '',
+                time: o.time,
+                order_note: o.order_note || '',
+                items: (rawDetailsByOrder[o.id] || []).map(d => ({
+                    order_detail_id: d.order_detail_id,
+                    order_id: d.order_id,
+                    name: d.name,
+                    size_name: d.size_name,
+                    quantity: d.quantity,
+                    note: d.note || '',
+                    toppings: (d.toppings || []).map(t => ({
+                        name: t.name,
+                        quantity: t.quantity,
+                        per_cup_qty: t.per_cup_qty
+                    }))
+                }))
+            }));
+
+            return res.json({
+                restricted: true,
+                max_orders: 5,
+                scope,
+                branch_id: validBranchId,
+                attendance_id: openShift ? openShift.id : null,
+                checkin_at: openShift ? openShift.checkin_at : null,
+                summary: null,
+                orders: sanitizedOrders
+            });
         }
 
         const [[orders], [details], [toppings]] = await Promise.all([
@@ -1570,10 +1642,11 @@ exports.getPosShiftOrders = async (req, res) => {
         });
 
         res.json({
+            restricted: false,
             scope,
             branch_id: validBranchId,
-            attendance_id: openShift ? openShift.id : null,
-            checkin_at: openShift ? openShift.checkin_at : null,
+            attendance_id: null,
+            checkin_at: null,
             summary: {
                 total_orders: formattedOrders.length,
                 total_cups: totalCups,

@@ -861,11 +861,11 @@
           <div class="min-w-0">
             <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-1.5 flex-wrap leading-snug">
               <span>🧾</span>
-              <span>{{ shiftOrdersData?.scope === 'shift' ? 'Đơn Ca Hiện Tại' : 'Đơn Hôm Nay' }}</span>
+              <span>{{ shiftOrdersData?.restricted ? '5 Đơn Gần Nhất' : (shiftOrdersData?.scope === 'shift' ? 'Đơn Ca Hiện Tại' : 'Đơn Hôm Nay') }}</span>
               <span v-if="activeBranch" class="text-[11px] px-2 py-0.5 rounded-full bg-white/20 font-bold">{{ activeBranch.code }}</span>
             </h3>
             <p class="text-[11px] text-sky-100 mt-0.5 font-medium truncate">
-              👁️ Chỉ xem để đối soát · Không thể xóa/sửa đơn
+              {{ shiftOrdersData?.restricted ? '👁️ Chỉ xem món & ghi chú pha chế (ẩn tiền & tổng ca)' : '👁️ Chỉ xem để đối soát · Không thể xóa/sửa đơn' }}
             </p>
           </div>
           <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -888,24 +888,27 @@
           </div>
         </div>
 
-        <div class="p-3 sm:p-4 bg-sky-50/70 border-b border-sky-100 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 shrink-0">
+        <div
+          v-if="shiftOrdersData && !shiftOrdersData.restricted && shiftOrdersData.summary"
+          class="p-3 sm:p-4 bg-sky-50/70 border-b border-sky-100 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 shrink-0"
+        >
           <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-sky-100">
             <div class="text-[11px] font-bold text-gray-500">Số đơn / Tổng ly</div>
             <div class="text-sm sm:text-base font-black text-sky-700 mt-0.5">
-              {{ shiftOrdersData?.summary?.total_orders || 0 }} đơn · {{ shiftOrdersData?.summary?.total_cups || 0 }} ly
+              {{ shiftOrdersData.summary.total_orders || 0 }} đơn · {{ shiftOrdersData.summary.total_cups || 0 }} ly
             </div>
           </div>
           <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-emerald-100">
             <div class="text-[11px] font-bold text-gray-500">Tiền mặt</div>
-            <div class="text-sm sm:text-base font-black text-emerald-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.cash_revenue || 0) }}</div>
+            <div class="text-sm sm:text-base font-black text-emerald-600 mt-0.5">{{ formatPrice(shiftOrdersData.summary.cash_revenue || 0) }}</div>
           </div>
           <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-indigo-100">
             <div class="text-[11px] font-bold text-gray-500">Chuyển khoản</div>
-            <div class="text-sm sm:text-base font-black text-indigo-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.transfer_revenue || 0) }}</div>
+            <div class="text-sm sm:text-base font-black text-indigo-600 mt-0.5">{{ formatPrice(shiftOrdersData.summary.transfer_revenue || 0) }}</div>
           </div>
           <div class="bg-white rounded-xl p-2 sm:p-2.5 border border-gray-200">
             <div class="text-[11px] font-bold text-gray-500">Tổng doanh thu</div>
-            <div class="text-sm sm:text-base font-black text-gray-900 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.revenue || 0) }}</div>
+            <div class="text-sm sm:text-base font-black text-gray-900 mt-0.5">{{ formatPrice(shiftOrdersData.summary.revenue || 0) }}</div>
           </div>
         </div>
 
@@ -927,6 +930,7 @@
                 <span class="font-black text-sm text-gray-900">#{{ order.id }}</span>
                 <span class="text-xs font-bold text-gray-500">{{ order.time }}</span>
                 <span
+                  v-if="!shiftOrdersData?.restricted && order.payment_method"
                   :class="[
                     'px-2 py-0.5 rounded-full text-[11px] font-bold',
                     order.payment_method === 'transfer' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
@@ -935,7 +939,9 @@
                   {{ order.payment_method === 'transfer' ? '🏦 Chuyển khoản' : '💵 Tiền mặt' }}
                 </span>
               </div>
-              <span class="font-black text-sm text-brand-600">{{ formatPrice(order.total_amount) }}</span>
+              <span v-if="!shiftOrdersData?.restricted && order.total_amount !== undefined" class="font-black text-sm text-brand-600">
+                {{ formatPrice(order.total_amount) }}
+              </span>
             </div>
 
             <div class="mt-2 space-y-1.5">
@@ -948,13 +954,20 @@
                   </div>
                   <div v-if="item.note" class="text-[11px] text-sky-700 italic pl-3">Ghi chú: {{ item.note }}</div>
                 </div>
-                <span class="font-semibold text-gray-600 shrink-0">{{ formatPrice(item.unit_price * item.quantity) }}</span>
+                <span v-if="!shiftOrdersData?.restricted && item.unit_price !== undefined" class="font-semibold text-gray-600 shrink-0">
+                  {{ formatPrice(item.unit_price * item.quantity) }}
+                </span>
               </div>
             </div>
 
-            <div v-if="order.discount_amount > 0 || order.order_note" class="mt-2 pt-2 border-t border-dashed border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div
+              v-if="order.order_note || (!shiftOrdersData?.restricted && order.discount_amount > 0)"
+              class="mt-2 pt-2 border-t border-dashed border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+            >
               <span v-if="order.order_note" class="text-gray-500 italic">📝 {{ order.order_note }}</span>
-              <span v-if="order.discount_amount > 0" class="text-rose-600 font-bold ml-auto">Giảm giá: -{{ formatPrice(order.discount_amount) }}</span>
+              <span v-if="!shiftOrdersData?.restricted && order.discount_amount > 0" class="text-rose-600 font-bold ml-auto">
+                Giảm giá: -{{ formatPrice(order.discount_amount) }}
+              </span>
             </div>
           </div>
         </div>
