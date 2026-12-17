@@ -22,7 +22,7 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
     const payParams = [fromDate, toDate];
     if (employeeId) payParams.push(employeeId);
 
-    const [[employees], [attendances], [adjustments], [payments]] = await Promise.all([
+    const [[employees], [attendances], [adjustments], [payments], [periodPaidRows]] = await Promise.all([
         db.query(`
             SELECT e.id, e.full_name, e.phone, e.role, e.employment_status,
                    e.primary_branch_id, e.hourly_rate, e.probation_target_shifts,
@@ -71,10 +71,20 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
         `, adjParams),
 
         db.query(`
-            SELECT employee_id, DATE_FORMAT(paid_at, '%Y-%m-%d %H:%i') as paid_at, note
+            SELECT employee_id, net_pay, DATE_FORMAT(paid_at, '%Y-%m-%d %H:%i') as paid_at, note
             FROM payroll_payments
             WHERE period_start = ? AND period_end = ? ${payEmpFilter}
-        `, payParams)
+        `, payParams),
+
+        db.query(`
+            SELECT employee_id,
+                   COALESCE(SUM(net_pay), 0) as paid_amount,
+                   COUNT(*) as paid_count
+            FROM payroll_payments
+            WHERE paid_at IS NOT NULL
+              AND period_start >= ? AND period_end <= ? ${payEmpFilter}
+            GROUP BY employee_id
+        `, payParams).catch(() => [[]])
     ]);
 
     const attByEmp = new Map();
@@ -98,15 +108,26 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
     }
 
     const payByEmp = new Map(payments.map(p => [p.employee_id, p]));
+    const periodPaidByEmp = new Map(
+        (periodPaidRows || []).map(p => [
+            p.employee_id,
+            {
+                paid_amount: Math.round(parseFloat(p.paid_amount) || 0),
+                paid_count: parseInt(p.paid_count, 10) || 0
+            }
+        ])
+    );
 
     const items = [];
     for (const emp of employees) {
         const shifts = attByEmp.get(emp.id) || [];
         const adjs = adjByEmp.get(emp.id) || [];
         const payment = payByEmp.get(emp.id) || null;
+        const includeBranchPaid = !branchId || Number(emp.primary_branch_id) === Number(branchId) || shifts.length > 0 || adjs.length > 0;
+        const paidStat = includeBranchPaid ? (periodPaidByEmp.get(emp.id) || { paid_amount: 0, paid_count: 0 }) : { paid_amount: 0, paid_count: 0 };
 
         // Bỏ qua nhân viên đã nghỉ việc nếu không có ca/điều chỉnh nào trong kỳ
-        if (emp.employment_status === 'resigned' && shifts.length === 0 && adjs.length === 0 && !payment) {
+        if (emp.employment_status === 'resigned' && shifts.length === 0 && adjs.length === 0 && !payment && paidStat.paid_count === 0) {
             continue;
         }
 
@@ -122,6 +143,8 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
         }
 
         const netPay = Math.round(shiftPay + bonusTotal - deductionTotal);
+        const paidAmount = paidStat.paid_amount;
+        const unpaidAmount = Math.max(0, netPay - paidAmount);
 
         items.push({
             employee_id: emp.id,
@@ -150,6 +173,9 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
             net_pay: netPay,
             is_paid: Boolean(payment && payment.paid_at),
             paid_at: payment?.paid_at || null,
+            paid_amount: paidAmount,
+            unpaid_amount: unpaidAmount,
+            paid_payments_count: paidStat.paid_count,
             payment_note: payment?.note || '',
             shifts,
             adjustments: adjs
@@ -164,6 +190,10 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
         total_bonus: items.reduce((s, i) => s + i.bonus_total, 0),
         total_deduction: items.reduce((s, i) => s + i.deduction_total, 0),
         total_net_pay: items.reduce((s, i) => s + i.net_pay, 0),
+        total_paid_pay: items.reduce((s, i) => s + i.paid_amount, 0),
+        total_unpaid_pay: items.reduce((s, i) => s + i.unpaid_amount, 0),
+        paid_payments_count: items.reduce((s, i) => s + i.paid_payments_count, 0),
+        paid_employees_count: items.filter(i => i.is_paid || (i.net_pay > 0 && i.paid_amount >= i.net_pay)).length,
         total_flagged_shifts: items.reduce((s, i) => s + i.flagged_shifts_count, 0)
     };
 

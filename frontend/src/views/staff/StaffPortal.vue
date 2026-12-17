@@ -685,8 +685,14 @@
               <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <div class="text-[10px] font-bold uppercase text-emerald-700">Thực Lĩnh</div>
                 <div class="font-black text-lg text-emerald-700 mt-0.5">{{ formatPrice(myPayslip.net_pay) }}</div>
-                <div class="text-[10px] font-bold" :class="myPayslip.is_paid ? 'text-emerald-600' : 'text-amber-600'">
-                  {{ myPayslip.is_paid ? '✓ Đã thanh toán' : 'Chưa thanh toán' }}
+                <div v-if="myPayslip.is_paid" class="text-[10px] font-bold text-emerald-600">
+                  ✓ Đã thanh toán ({{ formatPrice(myPayslip.paid_amount) }})
+                </div>
+                <div v-else-if="myPayslip.paid_amount > 0" class="text-[10px] font-bold text-indigo-700">
+                  Đã nhận: {{ formatPrice(myPayslip.paid_amount) }} · Còn lại: {{ formatPrice(myPayslip.unpaid_amount) }}
+                </div>
+                <div v-else class="text-[10px] font-bold text-amber-600">
+                  Chưa thanh toán
                 </div>
               </div>
             </div>

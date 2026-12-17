@@ -46,28 +46,35 @@
     </div>
 
     <!-- KPI Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
       <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-2xs">
-        <div class="text-[11px] font-bold text-gray-400 uppercase">Tổng số ca & giờ</div>
-        <div class="text-xl font-black text-textmain mt-0.5">
+        <div class="text-[11px] font-bold text-gray-400 uppercase">Tổng số ca &amp; giờ</div>
+        <div class="text-base sm:text-xl font-black text-textmain mt-0.5 break-words">
           {{ payroll.totals.total_shifts }} ca · {{ formatMinutesHM(payroll.totals.total_minutes) }}
         </div>
       </div>
       <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-2xs">
         <div class="text-[11px] font-bold text-gray-400 uppercase">Tổng lương theo ca</div>
-        <div class="text-xl font-black text-brand-600 mt-0.5">{{ formatPrice(payroll.totals.total_shift_pay) }}</div>
+        <div class="text-base sm:text-xl font-black text-brand-600 mt-0.5 break-words">{{ formatPrice(payroll.totals.total_shift_pay) }}</div>
       </div>
       <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-2xs">
         <div class="text-[11px] font-bold text-gray-400 uppercase">Thưởng / Phụ cấp − Phạt / Ứng</div>
-        <div class="text-lg font-black text-gray-700 mt-0.5">
+        <div class="text-sm sm:text-lg font-black text-gray-700 mt-0.5 break-words">
           <span class="text-emerald-600">+{{ formatPrice(payroll.totals.total_bonus) }}</span>
           <span class="mx-1 text-gray-300">/</span>
           <span class="text-red-500">-{{ formatPrice(payroll.totals.total_deduction) }}</span>
         </div>
       </div>
-      <div class="bg-white p-4 rounded-2xl border border-brand-200 bg-brand-50/50 shadow-2xs">
+      <div class="p-4 rounded-2xl border border-brand-200 bg-brand-50/50 shadow-2xs">
         <div class="text-[11px] font-bold text-brand-700 uppercase">Tổng Thực Chi Lương</div>
-        <div class="text-2xl font-black text-emerald-700 mt-0.5">{{ formatPrice(payroll.totals.total_net_pay) }}</div>
+        <div class="text-lg sm:text-2xl font-black text-emerald-700 mt-0.5 break-words">{{ formatPrice(payroll.totals.total_net_pay) }}</div>
+      </div>
+      <div class="col-span-2 md:col-span-1 p-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 shadow-2xs">
+        <div class="text-[11px] font-bold text-indigo-700 uppercase">💸 Lương Đã Trả Trong Kỳ</div>
+        <div class="text-lg sm:text-2xl font-black text-indigo-700 mt-0.5 break-words">{{ formatPrice(payroll.totals.total_paid_pay || 0) }}</div>
+        <div class="text-[11px] font-semibold text-indigo-600 mt-0.5">
+          {{ payroll.totals.paid_payments_count || 0 }} phiếu đã trả · Còn chưa trả: <strong>{{ formatPrice(payroll.totals.total_unpaid_pay || 0) }}</strong>
+        </div>
       </div>
     </div>
 
@@ -116,9 +123,18 @@
             </td>
             <td class="py-3.5 px-3 text-right font-black text-emerald-700 text-base">{{ formatPrice(it.net_pay) }}</td>
             <td class="py-3.5 px-3 text-center">
-              <span v-if="it.is_paid" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">
-                ✓ Đã trả
-              </span>
+              <div v-if="it.is_paid" class="space-y-0.5">
+                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold inline-block">
+                  ✓ Đã trả
+                </span>
+                <div class="text-[11px] font-bold text-emerald-700">{{ formatPrice(it.paid_amount) }}</div>
+              </div>
+              <div v-else-if="it.paid_amount > 0" class="space-y-0.5">
+                <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-extrabold inline-block">
+                  Đã trả {{ formatPrice(it.paid_amount) }}
+                </span>
+                <div class="text-[10px] font-semibold text-amber-700">Còn {{ formatPrice(it.unpaid_amount) }}</div>
+              </div>
               <span v-else class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">
                 Chưa trả
               </span>
@@ -144,8 +160,11 @@
             <div class="font-extrabold text-base text-textmain">{{ it.full_name }}</div>
             <div class="text-xs text-gray-500 font-semibold">{{ it.primary_branch_code }} · {{ roleStatusLabel(it) }} · {{ it.shifts_count }} ca ({{ formatMinutesHM(it.total_minutes) }})</div>
           </div>
-          <span :class="['px-2.5 py-0.5 rounded-full text-[11px] font-extrabold', it.is_paid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-50 text-amber-700']">
-            {{ it.is_paid ? '✓ Đã trả' : 'Chưa trả' }}
+          <span :class="[
+            'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0',
+            it.is_paid ? 'bg-emerald-100 text-emerald-700' : (it.paid_amount > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-50 text-amber-700')
+          ]">
+            {{ it.is_paid ? `✓ Đã trả ${formatPrice(it.paid_amount)}` : (it.paid_amount > 0 ? `Đã trả ${formatPrice(it.paid_amount)}` : 'Chưa trả') }}
           </span>
         </div>
 
@@ -153,6 +172,9 @@
           <div>
             <div class="text-[11px] text-gray-400 font-bold">Thực lĩnh</div>
             <div class="text-lg font-black text-emerald-700">{{ formatPrice(it.net_pay) }}</div>
+            <div v-if="it.paid_amount > 0 && !it.is_paid" class="text-[11px] font-bold text-amber-700">
+              Còn chưa trả: {{ formatPrice(it.unpaid_amount) }}
+            </div>
           </div>
           <button @click="openPayslipModal(it)" class="px-4 py-2 rounded-xl bg-brand-500 text-white font-extrabold text-xs">
             📄 Phiếu lương
@@ -413,7 +435,12 @@ const toDate = ref(addDaysStr(fromDate.value, 6))
 const payroll = ref({
   period_start: fromDate.value,
   period_end: toDate.value,
-  totals: { total_employees: 0, total_shifts: 0, total_minutes: 0, total_shift_pay: 0, total_bonus: 0, total_deduction: 0, total_net_pay: 0, total_flagged_shifts: 0 },
+  totals: {
+    total_employees: 0, total_shifts: 0, total_minutes: 0, total_shift_pay: 0,
+    total_bonus: 0, total_deduction: 0, total_net_pay: 0,
+    total_paid_pay: 0, total_unpaid_pay: 0, paid_payments_count: 0, paid_employees_count: 0,
+    total_flagged_shifts: 0
+  },
   items: []
 })
 
