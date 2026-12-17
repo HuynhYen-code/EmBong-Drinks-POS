@@ -8,6 +8,8 @@ router.get('/my-today', requireStaff, attendanceController.getMyToday);
 router.post('/check-in', requireStaff, attendanceController.checkIn);
 router.post('/:id/expenses', requireStaff, attendanceController.addShiftExpense);
 router.get('/:id/expenses', requireStaff, attendanceController.getShiftExpenses);
+router.post('/:id/restocks', requireStaff, attendanceController.addShiftRestock);
+router.delete('/:id/restocks/:restockId', requireStaff, attendanceController.deleteShiftRestock);
 router.post('/:id/check-out', requireStaff, attendanceController.checkOut);
 
 // Admin routes

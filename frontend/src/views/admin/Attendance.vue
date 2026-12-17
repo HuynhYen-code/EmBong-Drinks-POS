@@ -159,9 +159,10 @@
               <button
                 v-if="att.status === 'flagged' || att.status === 'completed'"
                 @click="quickApprove(att)"
-                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs"
+                :disabled="quickApprovingId === att.id"
+                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs disabled:opacity-50"
               >
-                ✓ Duyệt
+                {{ quickApprovingId === att.id ? 'Đang duyệt...' : '✓ Duyệt' }}
               </button>
             </div>
           </div>
@@ -226,6 +227,16 @@
               <div v-if="selectedAtt.checkout_at" class="text-xs space-y-1 font-semibold text-gray-700">
                 <div>💵 Tiền cuối két: <strong>{{ formatPrice(selectedAtt.close_cash) }}</strong></div>
                 <div>🥤 Ly cuối ca: <strong>700ml: {{ selectedAtt.close_cup_small }}</strong> (+châm {{ selectedAtt.restocked_cup_small }}) | <strong>1000ml: {{ selectedAtt.close_cup_large }}</strong> (+châm {{ selectedAtt.restocked_cup_large }})</div>
+                <div v-if="selectedAtt.cup_restocks && selectedAtt.cup_restocks.length > 0" class="p-2 rounded-xl bg-sky-50 border border-sky-100 text-[11px] space-y-0.5">
+                  <div class="font-bold text-sky-800">🥤 Nhật ký châm ly giữa ca ({{ selectedAtt.cup_restocks.length }} lượt):</div>
+                  <div v-for="rs in selectedAtt.cup_restocks" :key="rs.id" class="text-sky-700">
+                    • {{ rs.time }}:
+                    <span v-if="rs.restocked_small > 0">+{{ rs.restocked_small }} ly 700ml</span>
+                    <span v-if="rs.restocked_small > 0 && rs.restocked_large > 0"> · </span>
+                    <span v-if="rs.restocked_large > 0">+{{ rs.restocked_large }} ly 1000ml</span>
+                    <span v-if="rs.note"> ({{ rs.note }})</span>
+                  </div>
+                </div>
                 <div v-if="selectedAtt.close_note" class="italic text-gray-500">📝 {{ selectedAtt.close_note }}</div>
               </div>
             </div>
@@ -294,9 +305,10 @@
                 v-if="selectedAtt.status !== 'open'"
                 type="button"
                 @click="reopenShift(selectedAtt)"
-                class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shrink-0 shadow-xs"
+                :disabled="isSavingAtt"
+                class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shrink-0 shadow-xs disabled:opacity-50"
               >
-                🔄 Chuyển về Đang mở ca (để NV kết ca)
+                {{ isSavingAtt ? 'Đang xử lý...' : '🔄 Chuyển về Đang mở ca (để NV kết ca)' }}
               </button>
             </div>
 
@@ -333,13 +345,13 @@
         </div>
 
         <div class="p-4 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-between gap-2 shrink-0">
-          <button @click="deleteAttendance(selectedAtt.id)" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100">
+          <button @click="deleteAttendance(selectedAtt.id)" :disabled="isSavingAtt" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100 disabled:opacity-50">
             🗑 Xóa bản ghi
           </button>
           <div class="flex gap-2">
             <button @click="selectedAtt = null" class="px-4 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm text-gray-600">Đóng</button>
-            <button @click="saveReview" class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm">
-              💾 Lưu & Duyệt Ca
+            <button @click="saveReview" :disabled="isSavingAtt" class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm disabled:opacity-50">
+              {{ isSavingAtt ? 'Đang lưu...' : '💾 Lưu & Duyệt Ca' }}
             </button>
           </div>
         </div>
@@ -422,6 +434,8 @@ const zoomPhoto = ref('')
 
 const showManualModal = ref(false)
 const manualForm = ref({})
+const isSavingAtt = ref(false)
+const quickApprovingId = ref(null)
 
 const flaggedCount = computed(() => attendances.value.filter(a => a.status === 'flagged').length)
 const openCount = computed(() => attendances.value.filter(a => a.status === 'open').length)
@@ -455,6 +469,7 @@ const flagLabel = (fl) => ({
   cash_mismatch: '💵 Lệch tiền két POS',
   cup_mismatch: '🥤 Lệch ly POS',
   low_stock_alert: '📦 Nguyên liệu thiếu/hư',
+  recounted_after_warning: '🔍 Đã kiểm đếm lại sau cảnh báo',
   manual_entry: '✍️ Nhập thủ công'
 }[fl] || fl)
 
@@ -498,57 +513,80 @@ const openDetailModal = (att) => {
 }
 
 const reopenShift = async (att) => {
-  const res = await adminFetch(`/attendance/${att.id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'open', payable_minutes: 0 })
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(`Đã chuyển ca của ${att.employee_name} về Đang mở ca!`)
-    selectedAtt.value = null
-    await fetchAttendances()
-  } else {
-    showToast(data.error || 'Lỗi chuyển trạng thái ca', 'error')
+  if (isSavingAtt.value) return
+  isSavingAtt.value = true
+  try {
+    const res = await adminFetch(`/attendance/${att.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'open', payable_minutes: 0 })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(`Đã chuyển ca của ${att.employee_name} về Đang mở ca!`)
+      selectedAtt.value = null
+      await fetchAttendances()
+    } else {
+      showToast(data.error || 'Lỗi chuyển trạng thái ca', 'error')
+    }
+  } finally {
+    isSavingAtt.value = false
   }
 }
 
 const saveReview = async () => {
-  if (!selectedAtt.value) return
-  const res = await adminFetch(`/attendance/${selectedAtt.value.id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(reviewForm.value)
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(data.message)
-    selectedAtt.value = null
-    await fetchAttendances()
-  } else {
-    showToast(data.error || 'Lỗi duyệt ca', 'error')
+  if (isSavingAtt.value || !selectedAtt.value) return
+  isSavingAtt.value = true
+  try {
+    const res = await adminFetch(`/attendance/${selectedAtt.value.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reviewForm.value)
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      selectedAtt.value = null
+      await fetchAttendances()
+    } else {
+      showToast(data.error || 'Lỗi duyệt ca', 'error')
+    }
+  } finally {
+    isSavingAtt.value = false
   }
 }
 
 const quickApprove = async (att) => {
-  const res = await adminFetch(`/attendance/${att.id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'approved' })
-  })
-  if (res.ok) {
-    showToast(`Đã duyệt ca của ${att.employee_name}`)
-    await fetchAttendances()
+  if (quickApprovingId.value) return
+  quickApprovingId.value = att.id
+  try {
+    const res = await adminFetch(`/attendance/${att.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'approved' })
+    })
+    if (res.ok) {
+      showToast(`Đã duyệt ca của ${att.employee_name}`)
+      await fetchAttendances()
+    }
+  } finally {
+    quickApprovingId.value = null
   }
 }
 
 const deleteAttendance = async (id) => {
+  if (isSavingAtt.value) return
   if (!confirm('Xóa vĩnh viễn bản ghi chấm công này?')) return
-  const res = await adminFetch(`/attendance/${id}`, { method: 'DELETE' })
-  if (res.ok) {
-    showToast('Đã xóa bản ghi')
-    selectedAtt.value = null
-    await fetchAttendances()
+  isSavingAtt.value = true
+  try {
+    const res = await adminFetch(`/attendance/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      showToast('Đã xóa bản ghi')
+      selectedAtt.value = null
+      await fetchAttendances()
+    }
+  } finally {
+    isSavingAtt.value = false
   }
 }
 
@@ -566,18 +604,24 @@ const openManualModal = () => {
 }
 
 const saveManual = async () => {
-  const res = await adminFetch('/attendance/manual', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(manualForm.value)
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(data.message)
-    showManualModal.value = false
-    await fetchAttendances()
-  } else {
-    showToast(data.error || 'Lỗi lưu chấm công', 'error')
+  if (isSavingAtt.value) return
+  isSavingAtt.value = true
+  try {
+    const res = await adminFetch('/attendance/manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(manualForm.value)
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      showManualModal.value = false
+      await fetchAttendances()
+    } else {
+      showToast(data.error || 'Lỗi lưu chấm công', 'error')
+    }
+  } finally {
+    isSavingAtt.value = false
   }
 }
 </script>

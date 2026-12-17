@@ -44,7 +44,7 @@
           </button>
           <button
             @click="togglePublish"
-            :disabled="weekData.schedules.length === 0"
+            :disabled="weekData.schedules.length === 0 || isPublishing"
             :class="[
               'px-4 py-2.5 rounded-xl font-extrabold text-xs border transition disabled:opacity-50',
               weekData.is_published
@@ -52,7 +52,7 @@
                 : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
             ]"
           >
-            {{ weekData.is_published ? 'Ẩn Lịch (Về Nháp)' : '📢 Công Bố Lịch Tuần' }}
+            {{ isPublishing ? 'Đang cập nhật...' : (weekData.is_published ? 'Ẩn Lịch (Về Nháp)' : '📢 Công Bố Lịch Tuần') }}
           </button>
           <button
             @click="exportScheduleImage"
@@ -181,15 +181,17 @@
                       <button
                         type="button"
                         @click="toggleLock(item)"
+                        :disabled="mutatingScheduleId === item.id"
                         :title="item.is_locked ? 'Đang khóa (Auto-xếp sẽ giữ nguyên)' : 'Bấm để khóa ca'"
-                        class="opacity-70 hover:opacity-100"
+                        class="opacity-70 hover:opacity-100 disabled:opacity-40"
                       >
                         {{ item.is_locked ? '🔒' : '🔓' }}
                       </button>
                       <button
                         type="button"
                         @click="removeAssignment(item.id)"
-                        class="text-red-500 hover:text-red-700 font-black px-0.5"
+                        :disabled="mutatingScheduleId === item.id"
+                        class="text-red-500 hover:text-red-700 font-black px-0.5 disabled:opacity-40"
                       >
                         ✕
                       </button>
@@ -321,6 +323,9 @@ const autoOpts = ref({
   allow_cross_branch: true,
   allow_double_shift: false
 })
+const isAssigning = ref(false)
+const isPublishing = ref(false)
+const mutatingScheduleId = ref(null)
 
 const branchCode = (id) => {
   const b = weekData.value.branches.find(x => Number(x.id) === Number(id))
@@ -391,46 +396,64 @@ const assignCandidates = computed(() => {
 })
 
 const assignEmployee = async (employeeId) => {
-  if (!assignTarget.value) return
-  const res = await adminFetch('/schedule/assign', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      week_start: weekData.value.week_start,
-      work_date: assignTarget.value.date,
-      branch_id: assignTarget.value.branch.id,
-      shift_template_id: assignTarget.value.tpl.id,
-      employee_id: employeeId,
-      is_locked: 1
+  if (isAssigning.value || !assignTarget.value) return
+  isAssigning.value = true
+  try {
+    const res = await adminFetch('/schedule/assign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        week_start: weekData.value.week_start,
+        work_date: assignTarget.value.date,
+        branch_id: assignTarget.value.branch.id,
+        shift_template_id: assignTarget.value.tpl.id,
+        employee_id: employeeId,
+        is_locked: 1
+      })
     })
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(data.message)
-    assignTarget.value = null
-    await fetchWeek()
-  } else {
-    showToast(data.error || 'Không thể xếp ca', 'error')
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      assignTarget.value = null
+      await fetchWeek()
+    } else {
+      showToast(data.error || 'Không thể xếp ca', 'error')
+    }
+  } finally {
+    isAssigning.value = false
   }
 }
 
 const removeAssignment = async (id) => {
-  const res = await adminFetch(`/schedule/assign/${id}`, { method: 'DELETE' })
-  if (res.ok) {
-    await fetchWeek()
+  if (mutatingScheduleId.value) return
+  mutatingScheduleId.value = id
+  try {
+    const res = await adminFetch(`/schedule/assign/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      await fetchWeek()
+    }
+  } finally {
+    mutatingScheduleId.value = null
   }
 }
 
 const toggleLock = async (item) => {
-  const res = await adminFetch(`/schedule/assign/${item.id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ is_locked: item.is_locked ? 0 : 1 })
-  })
-  if (res.ok) await fetchWeek()
+  if (mutatingScheduleId.value) return
+  mutatingScheduleId.value = item.id
+  try {
+    const res = await adminFetch(`/schedule/assign/${item.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_locked: item.is_locked ? 0 : 1 })
+    })
+    if (res.ok) await fetchWeek()
+  } finally {
+    mutatingScheduleId.value = null
+  }
 }
 
 const runAutoSchedule = async () => {
+  if (isGenerating.value) return
   isGenerating.value = true
   try {
     const res = await adminFetch('/schedule/auto-generate', {
@@ -457,18 +480,24 @@ const runAutoSchedule = async () => {
 }
 
 const togglePublish = async () => {
-  const res = await adminFetch('/schedule/publish', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      week_start: weekData.value.week_start,
-      is_published: !weekData.value.is_published
+  if (isPublishing.value) return
+  isPublishing.value = true
+  try {
+    const res = await adminFetch('/schedule/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        week_start: weekData.value.week_start,
+        is_published: !weekData.value.is_published
+      })
     })
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(data.message)
-    await fetchWeek()
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      await fetchWeek()
+    }
+  } finally {
+    isPublishing.value = false
   }
 }
 

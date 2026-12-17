@@ -6,7 +6,9 @@ const {
     getVietnamDateStr,
     getVietnamMonthStr,
     getVietnamDateTimeDisplay,
-    getMonthDateRange
+    getMonthDateRange,
+    getWeekStartMonday,
+    addDays
 } = require('../utils/dateHelper');
 
 const ROLLOVER_CUTOFF_DATE = '2026-11-06';
@@ -384,7 +386,8 @@ exports.getStats = async (req, res) => {
             `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam]),
 
             db.query(`
-                SELECT COALESCE(SUM(amount), 0) as total_expenses
+                SELECT COALESCE(SUM(amount), 0) as total_expenses,
+                       COALESCE(SUM(CASE WHEN COALESCE(category, '') <> 'Lương / Phụ cấp' THEN amount ELSE 0 END), 0) as non_salary_expenses
                 FROM expenses
                 WHERE date >= ? AND date <= ? ${branchSqlRaw}
             `, [monthRange.startDate, monthRange.endDate, ...branchParam]),
@@ -477,7 +480,33 @@ exports.getStats = async (req, res) => {
             );
         }
 
-        const results = await Promise.all(queries);
+        const weekStart = getWeekStartMonday(selectedDate);
+        const weekEnd = addDays(weekStart, 6);
+        const salaryBranchSql = branchId ? ' AND e.branch_id = ?' : '';
+
+        const weekSalaryPromise = db.query(`
+            SELECT COALESCE(SUM(pp.net_pay), 0) AS total_paid, COUNT(pp.id) AS payment_count
+            FROM payroll_payments pp
+            JOIN employees e ON pp.employee_id = e.id
+            WHERE pp.paid_at IS NOT NULL
+              AND pp.paid_at >= ? AND pp.paid_at <= ? ${salaryBranchSql}
+        `, [`${weekStart} 00:00:00`, `${weekEnd} 23:59:59`, ...branchParam])
+            .catch(() => [[{ total_paid: 0, payment_count: 0 }]]);
+
+        const monthSalaryPromise = db.query(`
+            SELECT COALESCE(SUM(pp.net_pay), 0) AS total_paid, COUNT(pp.id) AS payment_count
+            FROM payroll_payments pp
+            JOIN employees e ON pp.employee_id = e.id
+            WHERE pp.paid_at IS NOT NULL
+              AND pp.paid_at >= ? AND pp.paid_at <= ? ${salaryBranchSql}
+        `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam])
+            .catch(() => [[{ total_paid: 0, payment_count: 0 }]]);
+
+        const [results, [weekSalaryRows], [monthSalaryRows]] = await Promise.all([
+            Promise.all(queries),
+            weekSalaryPromise,
+            monthSalaryPromise
+        ]);
         const [
             [dayStatsRows],
             [dayCupsRows],
@@ -554,12 +583,27 @@ exports.getStats = async (req, res) => {
             cups: cupsMap[row.date] || 0
         }));
 
+        const monthProfit = parseFloat(monthStats[0].month_profit) || 0;
+        const monthExpensesTotal = parseFloat(monthExpensesData[0].total_expenses) || 0;
+        const monthNonSalaryExpenses = parseFloat(monthExpensesData[0].non_salary_expenses ?? monthExpensesData[0].total_expenses) || 0;
+        const monthPaidSalary = parseFloat(monthSalaryRows?.[0]?.total_paid) || 0;
+        const monthPaidSalaryCount = parseInt(monthSalaryRows?.[0]?.payment_count, 10) || 0;
+        const weekPaidSalary = parseFloat(weekSalaryRows?.[0]?.total_paid) || 0;
+        const weekPaidSalaryCount = parseInt(weekSalaryRows?.[0]?.payment_count, 10) || 0;
+        const monthNetProfit = monthProfit - monthNonSalaryExpenses - monthPaidSalary;
+
         res.json({
             branch_id: branchId || 'all',
             branch_breakdown: branchBreakdown,
             selected_day: selectedDayStats,
             revenue: revenue30Days,
             selected_month: monthRange.month,
+            week_salary: {
+                week_start: weekStart,
+                week_end: weekEnd,
+                paid_salary: weekPaidSalary,
+                payment_count: weekPaidSalaryCount
+            },
             this_month: {
                 month: monthRange.month,
                 total_orders: parseInt(monthStats[0].total_orders, 10) || 0,
@@ -568,8 +612,12 @@ exports.getStats = async (req, res) => {
                 cash_revenue: parseFloat(monthStats[0].month_cash_revenue) || 0,
                 transfer_revenue: parseFloat(monthStats[0].month_transfer_revenue) || 0,
                 cogs: parseFloat(monthStats[0].month_cogs) || 0,
-                profit: parseFloat(monthStats[0].month_profit) || 0,
-                expenses: parseFloat(monthExpensesData[0].total_expenses) || 0,
+                profit: monthProfit,
+                expenses: monthExpensesTotal,
+                non_salary_expenses: monthNonSalaryExpenses,
+                paid_salary: monthPaidSalary,
+                paid_salary_count: monthPaidSalaryCount,
+                net_profit: monthNetProfit,
                 cups: parseInt(monthCupsData[0].month_cups, 10) || 0
             },
             top_items: topItems,
@@ -594,6 +642,33 @@ exports.getStats = async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 };
+
+function assembleOrderDetails(details, toppings) {
+    const toppingsByDetail = {};
+    for (const t of toppings) {
+        if (!toppingsByDetail[t.od_id]) toppingsByDetail[t.od_id] = [];
+        toppingsByDetail[t.od_id].push(t);
+    }
+
+    const detailsByOrder = {};
+    for (const d of details) {
+        if (!detailsByOrder[d.order_id]) detailsByOrder[d.order_id] = [];
+        const cupQty = Math.max(1, parseInt(d.quantity, 10) || 1);
+        const itemToppings = (toppingsByDetail[d.order_detail_id] || []).map(t => {
+            const totalTopQty = parseInt(t.quantity, 10) || cupQty;
+            return {
+                ...t,
+                quantity: totalTopQty,
+                per_cup_qty: Math.max(1, Math.round(totalTopQty / cupQty))
+            };
+        });
+        detailsByOrder[d.order_id].push({
+            ...d,
+            toppings: itemToppings
+        });
+    }
+    return detailsByOrder;
+}
 
 exports.getDailyHistory = async (req, res) => {
     const dateStr = req.query.date;
@@ -637,29 +712,7 @@ exports.getDailyHistory = async (req, res) => {
             `, [dayStart, dayEnd, ...branchParam])
         ]);
 
-        const toppingsByDetail = {};
-        for (const t of toppings) {
-            if (!toppingsByDetail[t.od_id]) toppingsByDetail[t.od_id] = [];
-            toppingsByDetail[t.od_id].push(t);
-        }
-
-        const detailsByOrder = {};
-        for (const d of details) {
-            if (!detailsByOrder[d.order_id]) detailsByOrder[d.order_id] = [];
-            const cupQty = Math.max(1, parseInt(d.quantity, 10) || 1);
-            const itemToppings = (toppingsByDetail[d.order_detail_id] || []).map(t => {
-                const totalTopQty = parseInt(t.quantity, 10) || cupQty;
-                return {
-                    ...t,
-                    quantity: totalTopQty,
-                    per_cup_qty: Math.max(1, Math.round(totalTopQty / cupQty))
-                };
-            });
-            detailsByOrder[d.order_id].push({
-                ...d,
-                toppings: itemToppings
-            });
-        }
+        const detailsByOrder = assembleOrderDetails(details, toppings);
 
         const history = orders.map(o => ({
             id: o.id,
@@ -1420,5 +1473,117 @@ exports.exportMonthlyExcel = async (req, res) => {
     } catch (err) {
         console.error('[Export Excel Error]:', err);
         res.status(500).json({ error: 'Lỗi khi tạo file Excel: ' + err.message });
+    }
+};
+
+// Danh sách đơn hàng chỉ đọc trong ca đang mở (hoặc trong ngày nếu là Admin / chưa mở ca)
+exports.getPosShiftOrders = async (req, res) => {
+    try {
+        await ensureOrdersColumns().catch(() => {});
+        const validBranchId = Math.max(1, parseInt(req.query.branch_id, 10) || req.employee?.branch_id || 1);
+        const todayStr = getVietnamDateStr();
+
+        let openShift = null;
+        if (req.auth && req.auth.role === 'staff' && req.auth.employee_id) {
+            const [openRows] = await db.query(
+                `SELECT id, DATE_FORMAT(checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at, DATE_FORMAT(work_date, '%Y-%m-%d') as work_date
+                 FROM shift_attendances
+                 WHERE employee_id = ? AND branch_id = ? AND status = 'open'
+                 ORDER BY id DESC LIMIT 1`,
+                [req.auth.employee_id, validBranchId]
+            );
+            if (openRows.length > 0) openShift = openRows[0];
+        }
+
+        let scopeWhere = '';
+        let scopeParams = [];
+        let scope = 'today';
+
+        if (openShift) {
+            scope = 'shift';
+            const checkInStr = openShift.checkin_at || `${todayStr} 00:00:00`;
+            scopeWhere = 'o.branch_id = ? AND (o.attendance_id = ? OR o.created_at >= ?)';
+            scopeParams = [validBranchId, openShift.id, checkInStr];
+        } else {
+            scope = 'today';
+            scopeWhere = 'o.branch_id = ? AND o.created_at >= ? AND o.created_at <= ?';
+            scopeParams = [validBranchId, `${todayStr} 00:00:00`, `${todayStr} 23:59:59`];
+        }
+
+        const [[orders], [details], [toppings]] = await Promise.all([
+            db.query(`
+                SELECT o.id, o.branch_id, b.code AS branch_code, b.name AS branch_name,
+                       o.subtotal_amount, o.discount_amount, o.total_amount,
+                       o.payment_method, o.order_note,
+                       DATE_FORMAT(o.created_at, '%H:%i:%s') AS time,
+                       o.created_at
+                FROM orders o
+                LEFT JOIN branches b ON o.branch_id = b.id
+                WHERE ${scopeWhere}
+                ORDER BY o.created_at DESC
+                LIMIT 200
+            `, scopeParams),
+            db.query(`
+                SELECT od.id AS order_detail_id, od.order_id, m.name, od.size_name, od.quantity, od.unit_price, od.note
+                FROM order_details od
+                JOIN menu_items m ON od.menu_item_id = m.id
+                JOIN orders o ON od.order_id = o.id
+                WHERE ${scopeWhere}
+            `, scopeParams),
+            db.query(`
+                SELECT od.order_id, od.id AS od_id, t.name, odt.quantity, odt.unit_price
+                FROM order_detail_toppings odt
+                JOIN toppings t ON odt.topping_id = t.id
+                JOIN order_details od ON odt.order_detail_id = od.id
+                JOIN orders o ON od.order_id = o.id
+                WHERE ${scopeWhere}
+            `, scopeParams)
+        ]);
+
+        const detailsByOrder = assembleOrderDetails(details, toppings);
+        const totalCups = details.reduce((s, d) => s + (parseInt(d.quantity, 10) || 0), 0);
+        let revenue = 0;
+        let cashRevenue = 0;
+        let transferRevenue = 0;
+
+        const formattedOrders = orders.map(o => {
+            const totalAmt = parseFloat(o.total_amount) || 0;
+            revenue += totalAmt;
+            if ((o.payment_method || 'cash') === 'transfer') {
+                transferRevenue += totalAmt;
+            } else {
+                cashRevenue += totalAmt;
+            }
+            return {
+                id: o.id,
+                branch_id: o.branch_id,
+                branch_code: o.branch_code || `CN${o.branch_id}`,
+                branch_name: o.branch_name || '',
+                time: o.time,
+                subtotal_amount: o.subtotal_amount !== null ? parseFloat(o.subtotal_amount) : totalAmt,
+                discount_amount: parseFloat(o.discount_amount) || 0,
+                total_amount: totalAmt,
+                payment_method: o.payment_method || 'cash',
+                order_note: o.order_note || '',
+                items: detailsByOrder[o.id] || []
+            };
+        });
+
+        res.json({
+            scope,
+            branch_id: validBranchId,
+            attendance_id: openShift ? openShift.id : null,
+            checkin_at: openShift ? openShift.checkin_at : null,
+            summary: {
+                total_orders: formattedOrders.length,
+                total_cups: totalCups,
+                revenue,
+                cash_revenue: cashRevenue,
+                transfer_revenue: transferRevenue
+            },
+            orders: formattedOrders
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
 };

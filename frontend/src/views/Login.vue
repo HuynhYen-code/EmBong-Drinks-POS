@@ -32,12 +32,12 @@
 
       <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col gap-2.5">
         <router-link
-          to="/staff/login"
+          :to="staffLoginTo"
           class="w-full py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm hover:bg-emerald-100 transition"
         >
           🧑‍🍳 Cổng Nhân Viên (Chấm công & Lịch) →
         </router-link>
-        <router-link to="/pos" class="text-brand-500 text-sm font-bold hover:underline">
+        <router-link v-if="canGoPos" to="/pos" class="text-brand-500 text-sm font-bold hover:underline">
           Quay về Màn hình Bán Hàng (POS)
         </router-link>
       </div>
@@ -46,15 +46,18 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { API_BASE } from '../utils/helpers'
-import { setAdminSession } from '../utils/auth'
+import { hasAnyAuth, setAdminSession } from '../utils/auth'
 
+const route = useRoute()
 const router = useRouter()
 const password = ref('')
 const errorMsg = ref('')
 const isLoading = ref(false)
+const canGoPos = computed(() => hasAnyAuth())
+const staffLoginTo = computed(() => (route.query.redirect === '/pos' ? '/staff/login?redirect=/pos' : '/staff/login'))
 
 const handleLogin = async () => {
   if (!password.value || isLoading.value) return
@@ -69,7 +72,7 @@ const handleLogin = async () => {
     const data = await res.json()
     if (res.ok && data.token) {
       setAdminSession(data.token)
-      router.push('/admin/dashboard')
+      router.push(route.query.redirect === '/pos' ? '/pos' : '/admin/dashboard')
     } else {
       errorMsg.value = data.error || 'Mật khẩu không đúng!'
       password.value = ''

@@ -19,7 +19,7 @@ import { adminToken, staffToken } from '../utils/auth'
 
 const routes = [
   { path: '/', redirect: '/pos' },
-  { path: '/pos', component: POS },
+  { path: '/pos', component: POS, meta: { requiresPosAuth: true } },
   { path: '/login', component: Login },
   { path: '/staff/login', component: StaffLogin },
   {
@@ -59,6 +59,12 @@ router.beforeEach((to, from, next) => {
       next()
     } else {
       next('/login')
+    }
+  } else if (to.path === '/pos' || to.meta?.requiresPosAuth) {
+    if (staffToken.value || adminToken.value) {
+      next()
+    } else {
+      next({ path: '/staff/login', query: { redirect: '/pos' } })
     }
   } else if (to.path === '/staff') {
     if (staffToken.value) {

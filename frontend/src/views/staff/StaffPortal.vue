@@ -39,18 +39,49 @@
           :key="tab.id"
           @click="switchTab(tab.id)"
           :class="[
-            'px-4 py-2 rounded-xl text-sm font-extrabold transition flex items-center gap-1.5',
+            'px-4 py-2 rounded-xl text-sm font-extrabold transition flex items-center gap-1.5 relative',
             activeTab === tab.id ? 'bg-brand-500 text-white shadow-2xs' : 'text-gray-600 hover:bg-gray-50'
           ]"
         >
           <span>{{ tab.icon }}</span>
           <span>{{ tab.label }}</span>
+          <span
+            v-if="tab.id === 'warnings' && (todayData.unacknowledged_warnings_count || 0) > 0"
+            class="ml-0.5 px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black leading-tight"
+          >
+            {{ todayData.unacknowledged_warnings_count }}
+          </span>
         </button>
       </div>
     </div>
 
     <!-- Main Container -->
     <main class="max-w-3xl w-full mx-auto p-3 sm:p-5 space-y-5 flex-1">
+      <!-- Banner nhắc nhở biên bản chưa xác nhận -->
+      <div
+        v-if="(todayData.unacknowledged_warnings_count || 0) > 0 && activeTab !== 'warnings'"
+        class="bg-red-50 border-2 border-red-200 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
+      >
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl leading-none">⚠️</span>
+          <div>
+            <div class="text-xs sm:text-sm font-black text-red-800">
+              Bạn có {{ todayData.unacknowledged_warnings_count }} biên bản cảnh báo / phạt chưa xác nhận!
+            </div>
+            <div class="text-[11px] font-semibold text-red-600">
+              Vui lòng mở mục Biên Bản để xem nội dung và bấm xác nhận đã đọc.
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          @click="switchTab('warnings')"
+          class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shrink-0 transition"
+        >
+          Xem & Xác nhận →
+        </button>
+      </div>
+
       <!-- ==================== TAB 1: CHẤM CÔNG ==================== -->
       <template v-if="activeTab === 'attendance'">
         <!-- A. ĐANG TRONG CA -> FORM ĐÓNG CA & CHI RÚT KÉT -->
@@ -108,7 +139,9 @@
               <input v-model.number="expForm.amount" type="number" placeholder="Số tiền (VNĐ)..." class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold" />
               <div class="flex gap-2">
                 <input v-model="expForm.description" type="text" placeholder="Mua gì..." class="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium" />
-                <button @click="submitShiftExpense" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-extrabold text-xs shrink-0">Lưu</button>
+                <button @click="submitShiftExpense" :disabled="isSavingExpense" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-extrabold text-xs shrink-0 disabled:opacity-50">
+                  {{ isSavingExpense ? 'Đang lưu...' : 'Lưu' }}
+                </button>
               </div>
             </div>
 
@@ -116,6 +149,68 @@
               <div v-for="ex in todayData.active_open_expenses" :key="ex.id" class="flex justify-between text-xs px-3 py-2 rounded-xl bg-amber-50/60 border border-amber-100">
                 <span class="font-semibold text-gray-700">{{ ex.time }} · <strong>{{ ex.category }}</strong>: {{ ex.description }}</span>
                 <span class="font-black text-amber-700">-{{ formatPrice(ex.amount) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ghi nhận châm thêm ly giữa ca -->
+          <div class="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-extrabold text-sm text-textmain">🥤 Châm Thêm Ly Giữa Ca (Khi khui cây ly mới)</h3>
+                <p class="text-[11px] font-semibold text-gray-500">
+                  Đã ghi giữa ca: <strong class="text-sky-700">{{ midShiftRestockSummary.small }} ly 700ml</strong> ·
+                  <strong class="text-sky-700">{{ midShiftRestockSummary.large }} ly 1000ml</strong>
+                </p>
+              </div>
+              <button @click="showRestockForm = !showRestockForm" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-xs font-extrabold shrink-0">
+                {{ showRestockForm ? 'Đóng' : '+ Châm thêm ly' }}
+              </button>
+            </div>
+
+            <div v-if="showRestockForm" class="space-y-3 pt-2 border-t border-gray-100">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-2.5 rounded-2xl bg-sky-50/50 border border-sky-100 space-y-1.5">
+                  <label class="block text-[11px] font-bold text-gray-600">Ly 700ml thêm</label>
+                  <input v-model.number="restockForm.restocked_small" type="number" min="0" placeholder="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-black" />
+                  <div class="flex gap-1.5">
+                    <button v-for="q in [25, 50, 100]" :key="'s-'+q" type="button" @click="addQuickRestock('small', q)" class="px-2.5 py-1 rounded-lg bg-white border border-sky-200 text-sky-700 text-[11px] font-extrabold hover:bg-sky-100">+{{ q }}</button>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-2xl bg-sky-50/50 border border-sky-100 space-y-1.5">
+                  <label class="block text-[11px] font-bold text-gray-600">Ly 1000ml thêm</label>
+                  <input v-model.number="restockForm.restocked_large" type="number" min="0" placeholder="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-black" />
+                  <div class="flex gap-1.5">
+                    <button v-for="q in [25, 50, 100]" :key="'l-'+q" type="button" @click="addQuickRestock('large', q)" class="px-2.5 py-1 rounded-lg bg-white border border-sky-200 text-sky-700 text-[11px] font-extrabold hover:bg-sky-100">+{{ q }}</button>
+                  </div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <input v-model="restockForm.note" type="text" placeholder="Ghi chú (VD: Khui 1 cây 700ml)..." class="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium" />
+                <button @click="submitShiftRestock" :disabled="isSavingRestock" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shrink-0 disabled:opacity-50">
+                  {{ isSavingRestock ? 'Đang lưu...' : 'Lưu châm ly' }}
+                </button>
+              </div>
+            </div>
+
+            <div v-if="(todayData.active_open_restocks || []).length > 0" class="space-y-1.5 pt-1">
+              <div v-for="rs in todayData.active_open_restocks" :key="rs.id" class="flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-sky-50/70 border border-sky-100">
+                <span class="font-semibold text-gray-700">
+                  {{ rs.time }} ·
+                  <strong v-if="rs.restocked_small > 0">+{{ rs.restocked_small }} ly 700ml</strong>
+                  <span v-if="rs.restocked_small > 0 && rs.restocked_large > 0"> · </span>
+                  <strong v-if="rs.restocked_large > 0">+{{ rs.restocked_large }} ly 1000ml</strong>
+                  <span v-if="rs.note" class="text-gray-500"> ({{ rs.note }})</span>
+                </span>
+                <button
+                  type="button"
+                  @click="deleteShiftRestock(rs.id)"
+                  :disabled="deletingRestockId === rs.id"
+                  class="text-red-500 hover:text-red-700 font-bold text-xs px-1.5 disabled:opacity-40"
+                  title="Xóa lượt châm ly này"
+                >
+                  ✕
+                </button>
               </div>
             </div>
           </div>
@@ -149,14 +244,17 @@
 
             <!-- Châm thêm ly trong ca (nếu có khui bịch ly mới) -->
             <div class="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-2">
-              <div class="text-xs font-extrabold text-blue-800">➕ Có khui thêm cây ly mới trong ca không? (Để 0 nếu không khui thêm)</div>
+              <div class="text-xs font-extrabold text-blue-800">➕ Châm thêm ly bổ sung cuối ca (Nếu chưa bấm ghi ở khung Giữa Ca phía trên)</div>
+              <div v-if="midShiftRestockSummary.small > 0 || midShiftRestockSummary.large > 0" class="text-[11px] font-bold text-sky-700">
+                Hệ thống sẽ tự động cộng gộp với {{ midShiftRestockSummary.small }} ly 700ml &amp; {{ midShiftRestockSummary.large }} ly 1000ml bạn đã ghi giữa ca.
+              </div>
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Châm thêm ly 700ml</label>
+                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Thêm bổ sung ly 700ml</label>
                   <input v-model.number="closeForm.restocked_cup_small" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Châm thêm ly 1000ml</label>
+                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Thêm bổ sung ly 1000ml</label>
                   <input v-model.number="closeForm.restocked_cup_large" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
                 </div>
               </div>
@@ -220,7 +318,7 @@
             ></textarea>
 
             <button
-              @click="submitCheckOut"
+              @click="submitCheckOut(false)"
               :disabled="isSubmitting"
               class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-black text-base shadow-md disabled:opacity-60"
             >
@@ -613,23 +711,178 @@
           </template>
         </div>
       </template>
+
+      <!-- ==================== TAB 5: BIÊN BẢN CẢNH BÁO / PHẠT ==================== -->
+      <template v-else-if="activeTab === 'warnings'">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-extrabold text-textmain">⚠️ Biên Bản Cảnh Báo / Phạt</h2>
+              <p class="text-xs text-gray-500 font-semibold">Thông báo nhắc nhở, kỷ luật & khấu trừ từ chủ quán</p>
+            </div>
+            <button
+              type="button"
+              @click="loadMyWarnings"
+              :disabled="isLoadingWarnings"
+              class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold disabled:opacity-50"
+            >
+              {{ isLoadingWarnings ? 'Đang tải...' : '🔄 Làm mới' }}
+            </button>
+          </div>
+
+          <div v-if="isLoadingWarnings" class="py-10 text-center text-sm font-bold text-gray-400">
+            Đang tải danh sách biên bản...
+          </div>
+          <div v-else-if="myWarnings.length === 0" class="py-10 text-center text-sm font-semibold text-gray-400">
+            🎉 Bạn chưa có biên bản cảnh báo hay phạt nào. Tiếp tục giữ phong độ nhé!
+          </div>
+          <div v-else class="space-y-3">
+            <div
+              v-for="w in myWarnings"
+              :key="w.id"
+              :class="[
+                'rounded-2xl border p-4 space-y-2.5 transition',
+                !w.acknowledged_at
+                  ? (w.severity === 'fine' ? 'bg-red-50/70 border-red-300' : 'bg-amber-50/70 border-amber-300')
+                  : 'bg-gray-50/70 border-gray-200'
+              ]"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    :class="[
+                      'px-2.5 py-0.5 rounded-full text-[11px] font-black',
+                      w.severity === 'fine' ? 'bg-red-600 text-white' : 'bg-amber-500 text-white'
+                    ]"
+                  >
+                    {{ w.severity === 'fine' ? '🚨 Biên bản phạt' : '⚠️ Cảnh báo' }}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[11px] font-bold text-gray-700">
+                    {{ warningCategoryLabel(w.category) }}
+                  </span>
+                  <span v-if="w.branch_code" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">
+                    {{ w.branch_code }}
+                  </span>
+                </div>
+                <span class="text-xs font-bold text-gray-500">Ngày sự việc: {{ formatDateVN(w.incident_date) }}</span>
+              </div>
+
+              <div class="font-extrabold text-base text-gray-900">{{ w.title }}</div>
+              <p v-if="w.description" class="text-xs sm:text-sm text-gray-700 whitespace-pre-line bg-white/80 rounded-xl p-3 border border-gray-100">
+                {{ w.description }}
+              </p>
+
+              <div v-if="w.severity === 'fine' && w.fine_amount > 0" class="text-xs font-black text-red-700">
+                💸 Mức phạt: -{{ formatPrice(w.fine_amount) }}
+                <span v-if="w.payroll_adjustment_id" class="font-semibold text-red-600">(Đã ghi nhận khấu trừ vào bảng lương)</span>
+              </div>
+
+              <div v-if="w.acknowledged_at" class="pt-2 border-t border-gray-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-emerald-700">✅ Đã xác nhận lúc {{ w.acknowledged_at }}</span>
+                <span v-if="w.employee_reply" class="text-gray-600 italic">Phản hồi của bạn: "{{ w.employee_reply }}"</span>
+              </div>
+              <div v-else class="pt-2 border-t border-gray-200/70 space-y-2">
+                <textarea
+                  v-model="warningReplies[w.id]"
+                  rows="2"
+                  placeholder="Phản hồi / giải trình ngắn cho chủ quán (tùy chọn)..."
+                  class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium outline-none focus:border-brand-500"
+                ></textarea>
+                <button
+                  type="button"
+                  @click="acknowledgeWarning(w.id)"
+                  :disabled="acknowledgingId === w.id"
+                  class="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs disabled:opacity-50"
+                >
+                  {{ acknowledgingId === w.id ? 'Đang gửi xác nhận...' : '✓ Tôi đã đọc và xác nhận' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
     </main>
 
     <!-- Bottom Mobile Tab Bar -->
-    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 grid grid-cols-4 h-16 z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 grid grid-cols-5 h-16 z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
       <button
         v-for="tab in tabs"
         :key="'mob-' + tab.id"
         @click="switchTab(tab.id)"
         :class="[
-          'flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold transition',
+          'flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold transition relative',
           activeTab === tab.id ? 'text-brand-600 bg-brand-50/70' : 'text-gray-500'
         ]"
       >
         <span class="text-lg leading-none">{{ tab.icon }}</span>
         <span>{{ tab.shortLabel }}</span>
+        <span
+          v-if="tab.id === 'warnings' && (todayData.unacknowledged_warnings_count || 0) > 0"
+          class="absolute top-1.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center"
+        >
+          {{ todayData.unacknowledged_warnings_count }}
+        </span>
       </button>
     </nav>
+
+    <!-- Modal Cảnh Báo Lệch Đối Soát Mù Khi Kết Ca -->
+    <div
+      v-if="discrepancyModal"
+      class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 border-2 border-amber-300">
+        <div class="flex items-start gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl shrink-0">
+            ⚠️
+          </div>
+          <div>
+            <h3 class="font-black text-lg text-gray-900">Phát Hiện Số Liệu Kết Ca Bị Lệch!</h3>
+            <p class="text-xs text-gray-600 font-semibold mt-0.5">
+              Hệ thống đối chiếu phát hiện số bạn nhập chưa khớp với dữ liệu bán hàng trong ca:
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-xs sm:text-sm font-bold">
+          <div v-if="discrepancyModal.has_cash_diff" class="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800">
+            💵 Tiền cuối két thực đếm đang
+            <strong>{{ discrepancyModal.cash_direction === 'over' ? 'NHIỀU HƠN' : 'ÍT HƠN' }}</strong>
+            số tiền dự kiến của ca.
+          </div>
+          <div v-if="discrepancyModal.has_cup_small_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+            🥤 Số ly 700ml thực đếm chưa khớp
+            (<strong>{{ discrepancyModal.cup_small_direction === 'over_used' ? 'hao hụt nhiều hơn số bán' : 'dư ly so với số bán' }}</strong>).
+          </div>
+          <div v-if="discrepancyModal.has_cup_large_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+            🥤 Số ly 1000ml thực đếm chưa khớp
+            (<strong>{{ discrepancyModal.cup_large_direction === 'over_used' ? 'hao hụt nhiều hơn số bán' : 'dư ly so với số bán' }}</strong>).
+          </div>
+        </div>
+
+        <div class="text-xs text-gray-500 bg-gray-50 rounded-xl p-3 font-medium">
+          💡 Vui lòng kiểm tra lại: tiền lẻ trong két, cây ly mới khui đã ghi châm ly chưa, hoặc có quên nhập đơn/nhập dư ly nào không.
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+          <button
+            type="button"
+            @click="recountAfterWarning"
+            :disabled="isSubmitting"
+            class="flex-1 py-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-sm shadow-2xs disabled:opacity-50"
+          >
+            🔍 Quay lại kiểm đếm lại
+          </button>
+          <button
+            type="button"
+            @click="confirmDiscrepancyCheckout"
+            :disabled="isSubmitting"
+            class="flex-1 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-extrabold text-xs disabled:opacity-50"
+          >
+            {{ isSubmitting ? 'Đang gửi...' : '⚠️ Vẫn xác nhận gửi kết ca' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -659,7 +912,8 @@ const tabs = [
   { id: 'attendance', icon: '⏰', label: 'Chấm Công', shortLabel: 'Chấm Công' },
   { id: 'availability', icon: '🙋', label: 'Đăng Ký Rảnh', shortLabel: 'ĐK Rảnh' },
   { id: 'schedule', icon: '📅', label: 'Lịch Làm', shortLabel: 'Lịch Làm' },
-  { id: 'payroll', icon: '💵', label: 'Phiếu Lương', shortLabel: 'Lương' }
+  { id: 'payroll', icon: '💵', label: 'Phiếu Lương', shortLabel: 'Lương' },
+  { id: 'warnings', icon: '⚠️', label: 'Biên Bản', shortLabel: 'Biên Bản' }
 ]
 
 const checklistOptions = [
@@ -709,6 +963,8 @@ const todayData = ref({
   today_schedules: [],
   active_open_shift: null,
   active_open_expenses: [],
+  active_open_restocks: [],
+  unacknowledged_warnings_count: 0,
   recent_attendances: [],
   other_open_shifts_today: []
 })
@@ -741,7 +997,22 @@ const closeForm = ref({
 
 const showExpenseForm = ref(false)
 const expForm = ref({ category: 'Mua nguyên liệu ngoài', amount: null, description: '' })
+const isSavingExpense = ref(false)
+const showRestockForm = ref(false)
+const restockForm = ref({ restocked_small: 0, restocked_large: 0, note: '' })
+const isSavingRestock = ref(false)
+const deletingRestockId = ref(null)
 const isSubmitting = ref(false)
+const discrepancyModal = ref(null)
+const hasRecountedAfterWarning = ref(false)
+
+const midShiftRestockSummary = computed(() => {
+  const list = todayData.value.active_open_restocks || []
+  return {
+    small: list.reduce((s, r) => s + (parseInt(r.restocked_small, 10) || 0), 0),
+    large: list.reduce((s, r) => s + (parseInt(r.restocked_large, 10) || 0), 0)
+  }
+})
 
 const selectedOpenBranchCode = computed(() => {
   const b = todayData.value.branches.find(x => Number(x.id) === Number(openForm.value.branch_id))
@@ -838,26 +1109,94 @@ const submitCheckIn = async () => {
 }
 
 const submitShiftExpense = async () => {
+  if (isSavingExpense.value) return
   if (!todayData.value.active_open_shift || !expForm.value.amount || expForm.value.amount <= 0) {
     showToast('Vui lòng nhập số tiền > 0', 'warning')
     return
   }
-  const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/expenses`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(expForm.value)
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(data.message)
-    expForm.value = { category: 'Mua nguyên liệu ngoài', amount: null, description: '' }
-    showExpenseForm.value = false
-    await loadTodayAttendance()
+  isSavingExpense.value = true
+  try {
+    const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/expenses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(expForm.value)
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      expForm.value = { category: 'Mua nguyên liệu ngoài', amount: null, description: '' }
+      showExpenseForm.value = false
+      await loadTodayAttendance()
+    } else {
+      showToast(data.error || 'Không thể lưu khoản chi', 'error')
+    }
+  } finally {
+    isSavingExpense.value = false
   }
 }
 
-const submitCheckOut = async () => {
-  if (!todayData.value.active_open_shift) return
+const addQuickRestock = (sizeKey, qty) => {
+  if (sizeKey === 'small') {
+    restockForm.value.restocked_small = Math.max(0, (parseInt(restockForm.value.restocked_small, 10) || 0) + qty)
+  } else {
+    restockForm.value.restocked_large = Math.max(0, (parseInt(restockForm.value.restocked_large, 10) || 0) + qty)
+  }
+}
+
+const submitShiftRestock = async () => {
+  if (isSavingRestock.value || !todayData.value.active_open_shift) return
+  const s = parseInt(restockForm.value.restocked_small, 10) || 0
+  const l = parseInt(restockForm.value.restocked_large, 10) || 0
+  if (s <= 0 && l <= 0) {
+    showToast('Vui lòng nhập số ly 700ml hoặc 1000ml > 0', 'warning')
+    return
+  }
+  isSavingRestock.value = true
+  try {
+    const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/restocks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        restocked_small: s,
+        restocked_large: l,
+        note: restockForm.value.note
+      })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      restockForm.value = { restocked_small: 0, restocked_large: 0, note: '' }
+      showRestockForm.value = false
+      await loadTodayAttendance()
+    } else {
+      showToast(data.error || 'Không thể ghi nhận châm ly', 'error')
+    }
+  } finally {
+    isSavingRestock.value = false
+  }
+}
+
+const deleteShiftRestock = async (restockId) => {
+  if (deletingRestockId.value || !todayData.value.active_open_shift) return
+  deletingRestockId.value = restockId
+  try {
+    const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/restocks/${restockId}`, {
+      method: 'DELETE'
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      await loadTodayAttendance()
+    } else {
+      showToast(data.error || 'Không thể xóa lượt châm ly', 'error')
+    }
+  } finally {
+    deletingRestockId.value = null
+  }
+}
+
+const submitCheckOut = async (confirmDiscrepancy = false) => {
+  if (isSubmitting.value || !todayData.value.active_open_shift) return
   if (closeForm.value.close_cash === '' || closeForm.value.close_cup_small === '' || closeForm.value.close_cup_large === '') {
     showToast('Vui lòng nhập đầy đủ tiền cuối két, số ly 700ml và 1000ml!', 'warning')
     return
@@ -883,11 +1222,19 @@ const submitCheckOut = async () => {
         close_photo_url: closeForm.value.photo_url,
         close_photo_source: closeForm.value.photo_source,
         lat: gpsState.value.lat,
-        lng: gpsState.value.lng
+        lng: gpsState.value.lng,
+        confirm_discrepancy: Boolean(confirmDiscrepancy),
+        recounted_after_warning: hasRecountedAfterWarning.value
       })
     })
     const data = await res.json()
+    if (res.ok && data.needs_confirmation) {
+      discrepancyModal.value = data.discrepancy_warning
+      return
+    }
     if (res.ok) {
+      discrepancyModal.value = null
+      hasRecountedAfterWarning.value = false
       showToast(data.message)
       closeForm.value = {
         close_cash: '', close_cup_small: '', close_cup_large: '',
@@ -902,6 +1249,16 @@ const submitCheckOut = async () => {
   } finally {
     isSubmitting.value = false
   }
+}
+
+const recountAfterWarning = () => {
+  hasRecountedAfterWarning.value = true
+  discrepancyModal.value = null
+  showToast('Hãy kiểm đếm lại tiền két / số ly rồi bấm Gửi Báo Cáo & Kết Ca.', 'info', 3500)
+}
+
+const confirmDiscrepancyCheckout = () => {
+  submitCheckOut(true)
 }
 
 // Tab 2: Availability
@@ -1011,12 +1368,62 @@ const setMyPayPreset = (p) => {
   loadMyPayslip()
 }
 
+// Tab 5: Warnings
+const myWarnings = ref([])
+const isLoadingWarnings = ref(false)
+const acknowledgingId = ref(null)
+const warningReplies = ref({})
+
+const warningCategoryLabel = (cat) => ({
+  formula: 'Quên công thức / Pha sai',
+  shift_mismatch: 'Lệch két / Lệch ly kết ca',
+  lateness: 'Đi trễ / Bỏ ca',
+  hygiene: 'Vệ sinh / Thái độ',
+  general: 'Vi phạm / Lưu ý khác'
+}[cat] || cat || 'Lưu ý khác')
+
+const loadMyWarnings = async () => {
+  isLoadingWarnings.value = true
+  try {
+    const res = await staffFetch('/warnings/my')
+    if (res.ok) {
+      const data = await res.json()
+      myWarnings.value = data.items || []
+      todayData.value.unacknowledged_warnings_count = data.unacknowledged_count || 0
+    }
+  } finally {
+    isLoadingWarnings.value = false
+  }
+}
+
+const acknowledgeWarning = async (warningId) => {
+  if (acknowledgingId.value) return
+  acknowledgingId.value = warningId
+  try {
+    const res = await staffFetch(`/warnings/${warningId}/acknowledge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ employee_reply: warningReplies.value[warningId] || '' })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      await loadMyWarnings()
+    } else {
+      showToast(data.error || 'Không thể xác nhận biên bản', 'error')
+    }
+  } finally {
+    acknowledgingId.value = null
+  }
+}
+
 const switchTab = (tabId) => {
   activeTab.value = tabId
   if (tabId === 'attendance') loadTodayAttendance()
   else if (tabId === 'availability') loadAvailability()
   else if (tabId === 'schedule') loadPublishedSchedule()
   else if (tabId === 'payroll') loadMyPayslip()
+  else if (tabId === 'warnings') loadMyWarnings()
 }
 
 const goToPos = () => {

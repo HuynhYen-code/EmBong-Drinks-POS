@@ -12,7 +12,16 @@ const FLAG_LABELS_VI = {
     cash_mismatch: 'Lệch tiền két POS',
     cup_mismatch: 'Lệch ly POS',
     low_stock_alert: 'Có nguyên liệu hết/sắp hết/hư',
+    recounted_after_warning: 'Đã kiểm đếm lại sau cảnh báo',
     manual_entry: 'Nhập thủ công'
+};
+
+const WARNING_CATEGORY_LABELS_VI = {
+    formula: 'Quên công thức / Pha sai',
+    shift_mismatch: 'Lệch két / Lệch ly kết ca',
+    lateness: 'Đi trễ / Bỏ ca',
+    hygiene: 'Vệ sinh / Thái độ',
+    general: 'Vi phạm / Lưu ý khác'
 };
 
 function formatMoney(val) {
@@ -195,10 +204,15 @@ async function telegramApiCall(token, method, bodyObj, timeoutMs = 8000) {
     return data;
 }
 
-async function sendShiftTelegramNotification({ type, attendance, branch, employee, settings }) {
+function resolveTelegramConfig(settings) {
     const token = String(settings?.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || '').trim();
     const rawChats = String(settings?.telegram_chat_id || process.env.TELEGRAM_CHAT_ID || '').trim();
     const chatIds = rawChats.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+    return { token, chatIds };
+}
+
+async function sendShiftTelegramNotification({ type, attendance, branch, employee, settings }) {
+    const { token, chatIds } = resolveTelegramConfig(settings);
 
     if (!token || chatIds.length === 0 || typeof fetch !== 'function') {
         return { sent: 0, failed: 0, skipped: true, errors: [] };
@@ -272,8 +286,61 @@ async function sendShiftTelegramNotification({ type, attendance, branch, employe
     return { sent, failed, skipped: false, errors };
 }
 
+async function sendWarningTelegramNotification({ warning, employee, branch, settings }) {
+    const { token, chatIds } = resolveTelegramConfig(settings);
+    if (!token || chatIds.length === 0 || typeof fetch !== 'function') {
+        return { sent: 0, failed: 0, skipped: true, errors: [] };
+    }
+
+    const isFine = warning?.severity === 'fine';
+    const header = isFine ? '🚨 BIÊN BẢN PHẠT NHÂN VIÊN' : '⚠️ BIÊN BẢN CẢNH BÁO NHÂN VIÊN';
+    const empName = employee?.full_name || warning?.employee_name || 'Nhân viên';
+    const branchLabel = branch?.name || branch?.code || warning?.branch_name || warning?.branch_code || '';
+    const catLabel = WARNING_CATEGORY_LABELS_VI[warning?.category] || warning?.category || 'Lưu ý khác';
+    const dateDisplay = formatDateVN(warning?.incident_date);
+
+    const lines = [
+        branchLabel ? `${header} — ${branchLabel}` : header,
+        `👤 Nhân viên: ${empName}${employee?.phone ? ` (${employee.phone})` : ''}`,
+        `📅 Ngày sự việc: ${dateDisplay}`,
+        `🏷️ Phân loại: ${catLabel}`,
+        `📌 Tiêu đề: ${warning?.title || ''}`
+    ];
+
+    if (warning?.description) {
+        lines.push(`📝 Chi tiết: ${String(warning.description).trim()}`);
+    }
+    if (isFine && Number(warning?.fine_amount) > 0) {
+        const autoDeduct = warning?.payroll_adjustment_id ? ' (Đã tự động trừ vào kỳ lương)' : '';
+        lines.push(`💸 Mức phạt: ${formatMoney(warning.fine_amount)}${autoDeduct}`);
+    }
+    lines.push('🔔 Nhân viên cần vào mục "Biên Bản" trên cổng nhân viên để xem và xác nhận.');
+
+    const text = lines.join('\n');
+    let sent = 0;
+    let failed = 0;
+    const errors = [];
+
+    for (const chatId of chatIds) {
+        try {
+            for (const chunk of splitMessageChunks(text, 4000)) {
+                await telegramApiCall(token, 'sendMessage', { chat_id: chatId, text: chunk });
+            }
+            sent++;
+        } catch (err) {
+            failed++;
+            errors.push({ chatId, error: err.message });
+            console.error(`[Telegram Warning Notifier Error] chat=${chatId}:`, err.message);
+        }
+    }
+
+    return { sent, failed, skipped: false, errors };
+}
+
 module.exports = {
     sendShiftTelegramNotification,
+    sendWarningTelegramNotification,
     buildShiftTelegramMessage,
-    parseChecklistByStatus
+    parseChecklistByStatus,
+    WARNING_CATEGORY_LABELS_VI
 };

@@ -164,7 +164,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 items-center">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5 items-start">
           <div>
             <div class="text-xs font-bold text-gray-500 mb-0.5">Doanh Thu Tháng</div>
             <div class="text-lg sm:text-xl font-black text-brand-700">{{ formatPrice(monthStats.revenue) }}</div>
@@ -186,14 +186,30 @@
           </div>
 
           <div>
-            <div class="text-xs font-bold text-gray-500 mb-0.5">Chi Két Tháng</div>
-            <div class="text-lg sm:text-xl font-black text-amber-600">{{ formatPrice(monthStats.expenses || 0) }}</div>
+            <div class="text-xs font-bold text-gray-500 mb-0.5">Lương Đã Trả Tuần</div>
+            <div class="text-lg sm:text-xl font-black text-indigo-600">{{ formatPrice(weekSalary.paid_salary || 0) }}</div>
+            <div class="text-[11px] text-gray-500 font-medium">{{ weekSalary.payment_count || 0 }} phiếu đã thanh toán</div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold text-gray-500 mb-0.5">Lương Đã Trả Tháng</div>
+            <div class="text-lg sm:text-xl font-black text-purple-700">{{ formatPrice(monthStats.paid_salary || 0) }}</div>
+            <div class="text-[11px] text-gray-500 font-medium">
+              {{ monthStats.paid_salary_count || 0 }} phiếu · Chi vận hành {{ formatPrice(monthStats.non_salary_expenses ?? monthStats.expenses ?? 0) }}
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold text-gray-500 mb-0.5">Lãi Ròng Thực Tế</div>
+            <div :class="['text-lg sm:text-xl font-black', (monthStats.net_profit ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-600']">
+              {{ formatPrice(monthStats.net_profit ?? ((monthStats.profit || 0) - (monthStats.expenses || 0))) }}
+            </div>
             <button
               @click="exportMonthlyReport"
               :disabled="isExporting"
-              class="mt-0.5 text-[11px] font-extrabold text-emerald-700 hover:underline flex items-center gap-1"
+              class="mt-0.5 text-[11px] font-extrabold text-emerald-700 hover:underline flex items-center gap-1 disabled:opacity-50"
             >
-              📥 Tải file Excel chi tiết →
+              📥 {{ isExporting ? 'Đang xuất Excel...' : 'Tải file Excel chi tiết →' }}
             </button>
           </div>
         </div>
@@ -557,8 +573,13 @@ const chartData = computed(() => {
 
 const topItems = ref([])
 const branchBreakdown = ref(null)
+const weekSalary = ref({ week_start: '', week_end: '', paid_salary: 0, payment_count: 0 })
 const todayStats = ref({ revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, cups: 0 })
-const monthStats = ref({ revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, expenses: 0, cups: 0, total_orders: 0 })
+const monthStats = ref({
+  revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0,
+  expenses: 0, non_salary_expenses: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
+  cups: 0, total_orders: 0
+})
 const dateItemsBreakdown = ref([])
 const monthItemsBreakdown = ref([])
 const historyData = ref([])
@@ -603,7 +624,12 @@ const fetchData = async () => {
       const data = await resStats.json()
       branchBreakdown.value = data.branch_breakdown || null
       topItems.value = (data.top_items || []).map(i => ({ name: i.name, qty: parseInt(i.total_sold, 10) }))
-      monthStats.value = data.this_month || { revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, expenses: 0, cups: 0, total_orders: 0 }
+      weekSalary.value = data.week_salary || { week_start: '', week_end: '', paid_salary: 0, payment_count: 0 }
+      monthStats.value = data.this_month || {
+        revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0,
+        expenses: 0, non_salary_expenses: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
+        cups: 0, total_orders: 0
+      }
       dateItemsBreakdown.value = data.date_items_breakdown || []
       monthItemsBreakdown.value = data.month_items_breakdown || []
       rawRevenueData.value = data.revenue || []

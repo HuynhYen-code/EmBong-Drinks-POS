@@ -1,9 +1,11 @@
 const db = require('./db');
 
-const CURRENT_SCHEMA_VERSION = '2026_12_11_v3_branch_shift_times';
+const CURRENT_SCHEMA_VERSION = '2026_12_18_v4_warnings_restocks';
 
 let ordersColumnsVerified = false;
 let shiftTemplatesColumnsVerified = false;
+let cupRestocksTableVerified = false;
+let warningsTableVerified = false;
 const migrationState = {
     status: 'pending',
     version: CURRENT_SCHEMA_VERSION,
@@ -91,6 +93,52 @@ async function ensureShiftTemplatesColumns(force = false) {
     return true;
 }
 
+async function ensureCupRestocksTable(force = false) {
+    if (cupRestocksTableVerified && !force) return true;
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS shift_cup_restocks (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            attendance_id INT NOT NULL,
+            branch_id INT NOT NULL DEFAULT 1,
+            employee_id INT NOT NULL,
+            restocked_small INT NOT NULL DEFAULT 0,
+            restocked_large INT NOT NULL DEFAULT 0,
+            note VARCHAR(255) DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_restock_att (attendance_id),
+            INDEX idx_restock_emp (employee_id)
+        )
+    `);
+    cupRestocksTableVerified = true;
+    return true;
+}
+
+async function ensureWarningsTable(force = false) {
+    if (warningsTableVerified && !force) return true;
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS employee_warnings (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            employee_id INT NOT NULL,
+            branch_id INT DEFAULT NULL,
+            category VARCHAR(50) NOT NULL DEFAULT 'general',
+            severity ENUM('warning', 'fine') NOT NULL DEFAULT 'warning',
+            title VARCHAR(200) NOT NULL,
+            description TEXT,
+            incident_date DATE NOT NULL,
+            fine_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
+            payroll_adjustment_id INT DEFAULT NULL,
+            acknowledged_at DATETIME DEFAULT NULL,
+            employee_reply TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_warn_emp_ack (employee_id, acknowledged_at),
+            INDEX idx_warn_date (incident_date)
+        )
+    `);
+    warningsTableVerified = true;
+    return true;
+}
+
 async function autoMigrate() {
     migrationState.status = 'running';
     migrationState.errors = [];
@@ -113,6 +161,8 @@ async function autoMigrate() {
             if (verRows.length > 0 && verRows[0].setting_value === CURRENT_SCHEMA_VERSION) {
                 ordersColumnsVerified = true;
                 shiftTemplatesColumnsVerified = true;
+                cupRestocksTableVerified = true;
+                warningsTableVerified = true;
                 migrationState.status = 'up_to_date';
                 migrationState.lastRunAt = new Date().toISOString();
                 console.log('[Migration] Schema already up to date (fast path).');
@@ -134,6 +184,8 @@ async function autoMigrate() {
             'employee_availability',
             'shift_schedules',
             'shift_attendances',
+            'shift_cup_restocks',
+            'employee_warnings',
             'payroll_adjustments',
             'payroll_payments'
         ];
@@ -555,6 +607,16 @@ async function autoMigrate() {
             }
         });
 
+        // 11b. Bảng shift_cup_restocks (Châm thêm ly 700ml/1000ml giữa ca)
+        await runStep('shift_cup_restocks', async () => {
+            await ensureCupRestocksTable(true);
+        });
+
+        // 11c. Bảng employee_warnings (Biên bản cảnh báo / Phạt nhân viên)
+        await runStep('employee_warnings', async () => {
+            await ensureWarningsTable(true);
+        });
+
         // 12. Cấu hình mặc định cho HR, Chấm công & Checklist nguyên liệu
         await runStep('default_settings', async () => {
             const defaultChecklist = JSON.stringify([
@@ -672,6 +734,8 @@ async function autoMigrate() {
 
 autoMigrate.ensureOrdersColumns = ensureOrdersColumns;
 autoMigrate.ensureShiftTemplatesColumns = ensureShiftTemplatesColumns;
+autoMigrate.ensureCupRestocksTable = ensureCupRestocksTable;
+autoMigrate.ensureWarningsTable = ensureWarningsTable;
 autoMigrate.getMigrationState = getMigrationState;
 
 module.exports = autoMigrate;

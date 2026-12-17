@@ -30,7 +30,32 @@
         </div>
 
         <!-- Quick Actions -->
-        <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Người dùng đang đăng nhập POS -->
+          <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-gray-700">
+            <span>👤</span>
+            <span class="max-w-[110px] truncate">{{ posOperatorLabel }}</span>
+            <button
+              type="button"
+              @click="handlePosLogout"
+              class="ml-0.5 text-red-500 hover:text-red-700 font-extrabold px-1"
+              title="Đăng xuất POS"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- Đơn Ca Này (Chỉ xem) -->
+          <button
+            type="button"
+            @click="openShiftOrdersDrawer"
+            class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 font-bold text-xs sm:text-sm flex items-center gap-1 transition"
+            title="Xem lại danh sách đơn hàng đã lên trong ca (chỉ đọc)"
+          >
+            <span>🧾</span>
+            <span class="hidden sm:inline">Đơn Ca Này</span>
+          </button>
+
           <!-- Cổng Nhân Viên / Chấm Công -->
           <router-link
             to="/staff"
@@ -73,6 +98,16 @@
             <span>⚙️</span>
             <span class="hidden sm:inline">Quản Trị</span>
           </router-link>
+
+          <!-- Đăng xuất nhanh trên mobile -->
+          <button
+            type="button"
+            @click="handlePosLogout"
+            class="md:hidden w-9 h-9 rounded-xl bg-red-50 text-red-600 border border-red-200 flex items-center justify-center text-sm font-bold"
+            title="Đăng xuất POS"
+          >
+            🚪
+          </button>
         </div>
       </div>
     </header>
@@ -813,11 +848,121 @@
       </div>
     </div>
 
+    <!-- Modal / Drawer Xem Đơn Trong Ca (Chỉ đọc) -->
+    <div
+      v-if="showShiftOrdersModal"
+      class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-2xl h-[90dvh] sm:h-auto sm:max-h-[88vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-sky-600 to-sky-500 text-white flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <h3 class="text-lg font-extrabold flex items-center gap-2">
+              <span>🧾</span>
+              <span>{{ shiftOrdersData?.scope === 'shift' ? 'Đơn Hàng Trong Ca Hiện Tại' : 'Đơn Hàng Hôm Nay' }}</span>
+              <span v-if="activeBranch" class="text-xs px-2 py-0.5 rounded-full bg-white/20 font-bold">{{ activeBranch.code }}</span>
+            </h3>
+            <p class="text-[11px] text-sky-100 mt-0.5 font-medium">
+              👁️ Chế độ chỉ xem để kiểm tra nhầm món · Không thể chỉnh sửa hoặc xóa hóa đơn
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              @click="fetchShiftOrders"
+              :disabled="isLoadingShiftOrders"
+              class="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition disabled:opacity-50"
+            >
+              {{ isLoadingShiftOrders ? 'Đang tải...' : '🔄 Làm mới' }}
+            </button>
+            <button
+              type="button"
+              @click="showShiftOrdersModal = false"
+              class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white font-bold"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 bg-sky-50/70 border-b border-sky-100 grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+          <div class="bg-white rounded-xl p-2.5 border border-sky-100">
+            <div class="text-[11px] font-bold text-gray-500">Số đơn / Tổng ly</div>
+            <div class="text-base font-black text-sky-700 mt-0.5">
+              {{ shiftOrdersData?.summary?.total_orders || 0 }} đơn · {{ shiftOrdersData?.summary?.total_cups || 0 }} ly
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-2.5 border border-emerald-100">
+            <div class="text-[11px] font-bold text-gray-500">Tiền mặt</div>
+            <div class="text-base font-black text-emerald-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.cash_revenue || 0) }}</div>
+          </div>
+          <div class="bg-white rounded-xl p-2.5 border border-indigo-100">
+            <div class="text-[11px] font-bold text-gray-500">Chuyển khoản</div>
+            <div class="text-base font-black text-indigo-600 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.transfer_revenue || 0) }}</div>
+          </div>
+          <div class="bg-white rounded-xl p-2.5 border border-gray-200">
+            <div class="text-[11px] font-bold text-gray-500">Tổng doanh thu</div>
+            <div class="text-base font-black text-gray-900 mt-0.5">{{ formatPrice(shiftOrdersData?.summary?.revenue || 0) }}</div>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-surface">
+          <div v-if="isLoadingShiftOrders" class="py-12 text-center text-gray-400 font-bold text-sm">
+            Đang tải danh sách đơn hàng...
+          </div>
+          <div v-else-if="!shiftOrdersData?.orders || shiftOrdersData.orders.length === 0" class="py-12 text-center text-gray-400 font-semibold text-sm">
+            Chưa có đơn hàng nào được thanh toán trong phạm vi này.
+          </div>
+          <div
+            v-else
+            v-for="order in shiftOrdersData.orders"
+            :key="order.id"
+            class="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-2xs"
+          >
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-100">
+              <div class="flex items-center gap-2">
+                <span class="font-black text-sm text-gray-900">#{{ order.id }}</span>
+                <span class="text-xs font-bold text-gray-500">{{ order.time }}</span>
+                <span
+                  :class="[
+                    'px-2 py-0.5 rounded-full text-[11px] font-bold',
+                    order.payment_method === 'transfer' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
+                  ]"
+                >
+                  {{ order.payment_method === 'transfer' ? '🏦 Chuyển khoản' : '💵 Tiền mặt' }}
+                </span>
+              </div>
+              <span class="font-black text-sm text-brand-600">{{ formatPrice(order.total_amount) }}</span>
+            </div>
+
+            <div class="mt-2 space-y-1.5">
+              <div v-for="(item, idx) in order.items" :key="idx" class="text-xs flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-extrabold text-gray-800">{{ item.quantity }}x {{ item.name }}</span>
+                  <span class="text-gray-500 font-semibold"> ({{ item.size_name }})</span>
+                  <div v-if="item.toppings && item.toppings.length > 0" class="text-[11px] text-amber-700 pl-3">
+                    + {{ item.toppings.map(t => `${t.per_cup_qty > 1 ? t.per_cup_qty + 'x ' : ''}${t.name}`).join(', ') }}
+                  </div>
+                  <div v-if="item.note" class="text-[11px] text-sky-700 italic pl-3">Ghi chú: {{ item.note }}</div>
+                </div>
+                <span class="font-semibold text-gray-600 shrink-0">{{ formatPrice(item.unit_price * item.quantity) }}</span>
+              </div>
+            </div>
+
+            <div v-if="order.discount_amount > 0 || order.order_note" class="mt-2 pt-2 border-t border-dashed border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span v-if="order.order_note" class="text-gray-500 italic">📝 {{ order.order_note }}</span>
+              <span v-if="order.discount_amount > 0" class="text-rose-600 font-bold ml-auto">Giảm giá: -{{ formatPrice(order.discount_amount) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   API_BASE,
   POS_CACHE_KEY,
@@ -832,8 +977,30 @@ import {
   playCheckoutSound,
   QUICK_ITEM_NOTES
 } from '../utils/helpers'
-import { staffToken, staffFetch } from '../utils/auth'
+import {
+  adminToken,
+  staffToken,
+  staffUser,
+  staffFetch,
+  posFetch,
+  clearStaffSession,
+  clearAdminSession
+} from '../utils/auth'
 import { branches, selectedPosBranchId, loadBranches, setPosBranch } from '../utils/branchStore'
+
+const router = useRouter()
+const posOperatorLabel = computed(() => {
+  if (staffToken.value && staffUser.value?.full_name) return staffUser.value.full_name
+  if (adminToken.value) return 'Chủ quán'
+  return 'Nhân viên'
+})
+
+const handlePosLogout = () => {
+  if (!confirm('Đăng xuất khỏi màn hình bán hàng POS?')) return
+  clearStaffSession()
+  clearAdminSession()
+  router.push('/staff/login?redirect=/pos')
+}
 
 const menuItems = ref([])
 const toppings = ref([])
@@ -882,6 +1049,33 @@ const isEditingBank = ref(false)
 const showRecipeModal = ref(false)
 const recipeSearch = ref('')
 const recipeCategory = ref('Tất Cả')
+
+// Shift Orders Read-Only Drawer state
+const showShiftOrdersModal = ref(false)
+const isLoadingShiftOrders = ref(false)
+const shiftOrdersData = ref(null)
+
+const fetchShiftOrders = async () => {
+  isLoadingShiftOrders.value = true
+  try {
+    const res = await posFetch(`/orders/pos-shift-orders?branch_id=${selectedPosBranchId.value}`)
+    if (res.ok) {
+      shiftOrdersData.value = await res.json()
+    } else {
+      const err = await res.json().catch(() => ({}))
+      showToast(err.error || 'Không tải được đơn hàng trong ca', 'error')
+    }
+  } catch (e) {
+    showToast('Lỗi kết nối khi tải đơn trong ca', 'error')
+  } finally {
+    isLoadingShiftOrders.value = false
+  }
+}
+
+const openShiftOrdersDrawer = () => {
+  showShiftOrdersModal.value = true
+  fetchShiftOrders()
+}
 
 // Danh sách Category động dựa trên dữ liệu thực tế
 const categories = computed(() => {
@@ -1335,14 +1529,9 @@ const executeCheckout = async () => {
       }))
     }
 
-    const headers = { 'Content-Type': 'application/json' }
-    if (staffToken.value) {
-      headers['Authorization'] = `Bearer ${staffToken.value}`
-    }
-
-    const res = await fetch(`${API_BASE}/orders/checkout`, {
+    const res = await posFetch('/orders/checkout', {
       method: 'POST',
-      headers,
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     })
 

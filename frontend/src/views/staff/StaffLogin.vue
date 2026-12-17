@@ -3,9 +3,13 @@
     <div class="bg-white rounded-3xl shadow-xl max-w-sm w-full p-7 sm:p-8 text-center border border-gray-100">
       <img src="/logo.jpg" alt="Em Bông" class="h-16 w-auto mx-auto rounded-2xl mb-4 object-contain" />
       <h2 class="text-2xl font-extrabold text-textmain mb-1">Cổng Nhân Viên</h2>
-      <p class="text-gray-500 text-xs font-semibold mb-6">
+      <p class="text-gray-500 text-xs font-semibold mb-4">
         Chấm công đầu/cuối ca · Đăng ký lịch rảnh · Xem thời khóa biểu & phiếu lương
       </p>
+
+      <div v-if="redirectTarget === '/pos'" class="mb-4 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+        🔒 Vui lòng đăng nhập nhân viên hoặc chủ quán để mở màn hình bán hàng (POS)
+      </div>
 
       <form @submit.prevent="handleLogin" class="space-y-4 text-left">
         <div>
@@ -42,24 +46,29 @@
       </form>
 
       <div class="mt-6 pt-5 border-t border-gray-100 flex items-center justify-between text-xs font-bold">
-        <router-link to="/pos" class="text-brand-600 hover:underline">← Màn hình POS</router-link>
-        <router-link to="/login" class="text-gray-500 hover:text-gray-800">Chủ quán ĐN →</router-link>
+        <router-link v-if="canGoPos" to="/pos" class="text-brand-600 hover:underline">← Màn hình POS</router-link>
+        <span v-else class="text-gray-400">🔒 Bảo vệ POS</span>
+        <router-link :to="adminLoginTo" class="text-gray-500 hover:text-gray-800">Chủ quán ĐN →</router-link>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { API_BASE } from '../../utils/helpers'
-import { setStaffSession } from '../../utils/auth'
+import { hasAnyAuth, setStaffSession } from '../../utils/auth'
 
+const route = useRoute()
 const router = useRouter()
 const phone = ref('')
 const pin = ref('')
 const errorMsg = ref('')
 const isLoading = ref(false)
+const redirectTarget = computed(() => (route.query.redirect === '/pos' ? '/pos' : '/staff'))
+const canGoPos = computed(() => hasAnyAuth())
+const adminLoginTo = computed(() => (route.query.redirect === '/pos' ? '/login?redirect=/pos' : '/login'))
 
 const handleLogin = async () => {
   if (isLoading.value) return
@@ -74,7 +83,7 @@ const handleLogin = async () => {
     const data = await res.json()
     if (res.ok && data.token) {
       setStaffSession(data.token, data.employee)
-      router.push('/staff')
+      router.push(redirectTarget.value)
     } else {
       errorMsg.value = data.error || 'Sai số điện thoại hoặc mã PIN!'
     }

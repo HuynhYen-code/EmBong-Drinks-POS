@@ -15,6 +15,7 @@ const {
 } = require('../utils/dateHelper');
 const { getRawSettings } = require('./settingsController');
 const { sendShiftTelegramNotification } = require('../utils/telegramNotifier');
+const { ensureCupRestocksTable, ensureWarningsTable } = require('../config/autoMigrate');
 
 function applyResolvedShiftTime(row) {
     if (!row) return row;
@@ -212,14 +213,31 @@ exports.getMyToday = async (req, res) => {
 
         const activeOpen = openAttendances[0] ? sanitizeAttendanceForStaff(applyResolvedShiftTime(openAttendances[0])) : null;
         let openShiftExpenses = [];
+        let openShiftRestocks = [];
         if (activeOpen) {
-            const [expRows] = await db.query(
-                `SELECT id, category, amount, description, DATE_FORMAT(created_at, '%H:%i') as time
-                 FROM expenses WHERE attendance_id = ? ORDER BY id DESC`,
-                [activeOpen.id]
-            );
+            await ensureCupRestocksTable().catch(() => {});
+            const [[expRows], [restockRows]] = await Promise.all([
+                db.query(
+                    `SELECT id, category, amount, description, DATE_FORMAT(created_at, '%H:%i') as time
+                     FROM expenses WHERE attendance_id = ? ORDER BY id DESC`,
+                    [activeOpen.id]
+                ),
+                db.query(
+                    `SELECT id, restocked_small, restocked_large, note, DATE_FORMAT(created_at, '%H:%i') as time
+                     FROM shift_cup_restocks WHERE attendance_id = ? ORDER BY id DESC`,
+                    [activeOpen.id]
+                ).catch(() => [[]])
+            ]);
             openShiftExpenses = expRows;
+            openShiftRestocks = restockRows;
         }
+
+        await ensureWarningsTable().catch(() => {});
+        const [warnCountRows] = await db.query(
+            'SELECT COUNT(*) as cnt FROM employee_warnings WHERE employee_id = ? AND acknowledged_at IS NULL',
+            [empId]
+        ).catch(() => [[{ cnt: 0 }]]);
+        const unacknowledgedWarningsCount = parseInt(warnCountRows[0]?.cnt, 10) || 0;
 
         res.json({
             today: todayStr,
@@ -231,6 +249,8 @@ exports.getMyToday = async (req, res) => {
             today_schedules: todaySchedules.map(applyResolvedShiftTime),
             active_open_shift: activeOpen,
             active_open_expenses: openShiftExpenses,
+            active_open_restocks: openShiftRestocks,
+            unacknowledged_warnings_count: unacknowledgedWarningsCount,
             recent_attendances: recentAttendances.map(r => sanitizeAttendanceForStaff(applyResolvedShiftTime(r))),
             other_open_shifts_today: todayOpenOthers
         });
@@ -538,6 +558,79 @@ exports.getShiftExpenses = async (req, res) => {
     }
 };
 
+exports.addShiftRestock = async (req, res) => {
+    const { id } = req.params;
+    const { restocked_small, restocked_large, note } = req.body || {};
+    const smallQty = Math.max(0, parseInt(restocked_small, 10) || 0);
+    const largeQty = Math.max(0, parseInt(restocked_large, 10) || 0);
+
+    if (smallQty === 0 && largeQty === 0) {
+        return res.status(400).json({ error: 'Vui lòng nhập số lượng ly 700ml hoặc 1000ml > 0' });
+    }
+
+    try {
+        await ensureCupRestocksTable().catch(() => {});
+        const [rows] = await db.query(
+            'SELECT id, branch_id, employee_id, status FROM shift_attendances WHERE id = ? LIMIT 1',
+            [id]
+        );
+        if (rows.length === 0) return res.status(404).json({ error: 'Không tìm thấy ca làm' });
+        const shift = rows[0];
+        if (shift.employee_id !== req.employee.id) {
+            return res.status(403).json({ error: 'Không có quyền ghi nhận châm ly cho ca của người khác' });
+        }
+        if (shift.status !== 'open') {
+            return res.status(400).json({ error: 'Ca làm đã đóng, không thể thêm lượt châm ly' });
+        }
+
+        const cleanNote = String(note || '').trim().slice(0, 250);
+        const [result] = await db.query(
+            'INSERT INTO shift_cup_restocks (attendance_id, branch_id, employee_id, restocked_small, restocked_large, note) VALUES (?, ?, ?, ?, ?, ?)',
+            [shift.id, shift.branch_id, req.employee.id, smallQty, largeQty, cleanNote]
+        );
+
+        res.status(201).json({
+            id: result.insertId,
+            restocked_small: smallQty,
+            restocked_large: largeQty,
+            note: cleanNote,
+            message: 'Đã ghi nhận lượt châm thêm ly giữa ca!'
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+};
+
+exports.deleteShiftRestock = async (req, res) => {
+    const { id, restockId } = req.params;
+    try {
+        await ensureCupRestocksTable().catch(() => {});
+        const [rows] = await db.query(
+            'SELECT id, employee_id, status FROM shift_attendances WHERE id = ? LIMIT 1',
+            [id]
+        );
+        if (rows.length === 0) return res.status(404).json({ error: 'Không tìm thấy ca làm' });
+        const shift = rows[0];
+        if (shift.employee_id !== req.employee.id) {
+            return res.status(403).json({ error: 'Không có quyền xóa dữ liệu ca của người khác' });
+        }
+        if (shift.status !== 'open') {
+            return res.status(400).json({ error: 'Ca làm đã đóng, không thể xóa lượt châm ly' });
+        }
+
+        const [delRes] = await db.query(
+            'DELETE FROM shift_cup_restocks WHERE id = ? AND attendance_id = ? AND employee_id = ?',
+            [restockId, id, req.employee.id]
+        );
+        if (delRes.affectedRows === 0) {
+            return res.status(404).json({ error: 'Không tìm thấy lượt châm ly cần xóa' });
+        }
+        res.json({ message: 'Đã xóa lượt châm ly!' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+};
+
 exports.checkOut = async (req, res) => {
     const { id } = req.params;
     const emp = req.employee;
@@ -552,7 +645,9 @@ exports.checkOut = async (req, res) => {
         close_photo_url,
         close_photo_source,
         lat,
-        lng
+        lng,
+        confirm_discrepancy,
+        recounted_after_warning
     } = req.body || {};
 
     if (!close_photo_url) {
@@ -649,8 +744,9 @@ exports.checkOut = async (req, res) => {
         const hourlyRate = parseFloat(shift.hourly_rate_snapshot) || 17000;
         const calculatedPay = Math.round((payableMinutes / 60) * hourlyRate);
 
-        // Truy vấn POS trong khoảng thời gian ca [checkin_at, checkout_at] tại chi nhánh đó
-        const [[posSalesRows], [posDetailRows], [shiftExpRows]] = await Promise.all([
+        // Truy vấn POS + chi két + châm ly giữa ca trong thời gian ca [checkin_at, checkout_at]
+        await ensureCupRestocksTable().catch(() => {});
+        const [[posSalesRows], [posDetailRows], [shiftExpRows], [midRestockRows]] = await Promise.all([
             db.query(`
                 SELECT
                     COUNT(id) as order_count,
@@ -671,7 +767,13 @@ exports.checkOut = async (req, res) => {
                 FROM expenses
                 WHERE branch_id = ?
                   AND (attendance_id = ? OR (attendance_id IS NULL AND created_at >= ? AND created_at <= ?))
-            `, [shift.branch_id, shift.id, shift.checkin_at_str, nowStr])
+            `, [shift.branch_id, shift.id, shift.checkin_at_str, nowStr]),
+            db.query(`
+                SELECT COALESCE(SUM(restocked_small), 0) as sum_small,
+                       COALESCE(SUM(restocked_large), 0) as sum_large
+                FROM shift_cup_restocks
+                WHERE attendance_id = ?
+            `, [shift.id]).catch(() => [[{ sum_small: 0, sum_large: 0 }]])
         ]);
 
         const posOrderCount = parseInt(posSalesRows[0]?.order_count, 10) || 0;
@@ -691,8 +793,12 @@ exports.checkOut = async (req, res) => {
         const cleanCloseCash = Math.max(0, parseFloat(close_cash) || 0);
         const cleanCloseCupSmall = Math.max(0, parseInt(close_cup_small, 10) || 0);
         const cleanCloseCupLarge = Math.max(0, parseInt(close_cup_large, 10) || 0);
-        const cleanRestockSmall = Math.max(0, parseInt(restocked_cup_small, 10) || 0);
-        const cleanRestockLarge = Math.max(0, parseInt(restocked_cup_large, 10) || 0);
+        const midRestockSmall = Math.max(0, parseInt(midRestockRows[0]?.sum_small, 10) || 0);
+        const midRestockLarge = Math.max(0, parseInt(midRestockRows[0]?.sum_large, 10) || 0);
+        const extraRestockSmall = Math.max(0, parseInt(restocked_cup_small, 10) || 0);
+        const extraRestockLarge = Math.max(0, parseInt(restocked_cup_large, 10) || 0);
+        const cleanRestockSmall = midRestockSmall + extraRestockSmall;
+        const cleanRestockLarge = midRestockLarge + extraRestockLarge;
 
         let expectedCloseCash = null;
         let cashDiff = null;
@@ -705,8 +811,27 @@ exports.checkOut = async (req, res) => {
             cupSmallDiff = ((parseInt(shift.open_cup_small, 10) || 0) + cleanRestockSmall - cleanCloseCupSmall) - posCupSmall;
             cupLargeDiff = ((parseInt(shift.open_cup_large, 10) || 0) + cleanRestockLarge - cleanCloseCupLarge) - posCupLarge;
 
+            // Đối soát mù (Blind-count): chỉ báo có lệch & chiều hướng (thiếu/dư), tuyệt đối KHÔNG lộ số dự kiến
+            if (!confirm_discrepancy && (Math.abs(cashDiff) > 0 || cupSmallDiff !== 0 || cupLargeDiff !== 0)) {
+                return res.status(200).json({
+                    needs_confirmation: true,
+                    discrepancy_warning: {
+                        has_cash_diff: Math.abs(cashDiff) > 0,
+                        cash_direction: cashDiff > 0 ? 'over' : (cashDiff < 0 ? 'short' : null),
+                        has_cup_small_diff: cupSmallDiff !== 0,
+                        cup_small_direction: cupSmallDiff > 0 ? 'over_used' : (cupSmallDiff < 0 ? 'under_used' : null),
+                        has_cup_large_diff: cupLargeDiff !== 0,
+                        cup_large_direction: cupLargeDiff > 0 ? 'over_used' : (cupLargeDiff < 0 ? 'under_used' : null)
+                    }
+                });
+            }
+
             if (Math.abs(cashDiff) > 0) flags.add('cash_mismatch');
             if (cupSmallDiff !== 0 || cupLargeDiff !== 0) flags.add('cup_mismatch');
+        }
+
+        if (recounted_after_warning) {
+            flags.add('recounted_after_warning');
         }
 
         const finalFlags = Array.from(flags);
@@ -863,15 +988,28 @@ exports.getAdminList = async (req, res) => {
 
         const attIds = rows.map(r => r.id);
         let expByAtt = {};
+        let restockByAtt = {};
         if (attIds.length > 0) {
-            const [expRows] = await db.query(
-                `SELECT id, attendance_id, category, amount, description, DATE_FORMAT(created_at, '%H:%i') as time
-                 FROM expenses WHERE attendance_id IN (${attIds.map(() => '?').join(',')})`,
-                attIds
-            );
+            const placeholders = attIds.map(() => '?').join(',');
+            const [[expRows], [restockRows]] = await Promise.all([
+                db.query(
+                    `SELECT id, attendance_id, category, amount, description, DATE_FORMAT(created_at, '%H:%i') as time
+                     FROM expenses WHERE attendance_id IN (${placeholders})`,
+                    attIds
+                ),
+                db.query(
+                    `SELECT id, attendance_id, restocked_small, restocked_large, note, DATE_FORMAT(created_at, '%H:%i') as time
+                     FROM shift_cup_restocks WHERE attendance_id IN (${placeholders}) ORDER BY id ASC`,
+                    attIds
+                ).catch(() => [[]])
+            ]);
             for (const ex of expRows) {
                 if (!expByAtt[ex.attendance_id]) expByAtt[ex.attendance_id] = [];
                 expByAtt[ex.attendance_id].push(ex);
+            }
+            for (const rs of restockRows) {
+                if (!restockByAtt[rs.attendance_id]) restockByAtt[rs.attendance_id] = [];
+                restockByAtt[rs.attendance_id].push(rs);
             }
         }
 
@@ -892,7 +1030,8 @@ exports.getAdminList = async (req, res) => {
                 open_checklist: parseJsonSafe(resolvedRow.open_checklist_json),
                 close_checklist: parseJsonSafe(resolvedRow.close_checklist_json),
                 flags: parseJsonSafe(resolvedRow.flags_json),
-                expenses: expByAtt[resolvedRow.id] || []
+                expenses: expByAtt[resolvedRow.id] || [],
+                cup_restocks: restockByAtt[resolvedRow.id] || []
             };
         });
 

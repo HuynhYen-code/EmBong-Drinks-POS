@@ -276,8 +276,8 @@
               </select>
               <input v-model.number="adjForm.amount" type="number" placeholder="Số tiền (VNĐ)..." class="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold" />
               <input v-model="adjForm.reason" type="text" placeholder="Lý do (VD: Thưởng chuyên cần...)" class="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium" />
-              <button @click="addAdjustment" class="py-2 rounded-xl bg-brand-500 text-white font-extrabold text-xs hover:bg-brand-600">
-                + Thêm khoản này
+              <button @click="addAdjustment" :disabled="isAddingAdj" class="py-2 rounded-xl bg-brand-500 text-white font-extrabold text-xs hover:bg-brand-600 disabled:opacity-50">
+                {{ isAddingAdj ? 'Đang thêm...' : '+ Thêm khoản này' }}
               </button>
             </div>
 
@@ -295,7 +295,7 @@
                   <span :class="['font-black', (ad.type === 'deduction' || ad.type === 'advance') ? 'text-red-600' : 'text-emerald-600']">
                     {{ (ad.type === 'deduction' || ad.type === 'advance') ? '-' : '+' }}{{ formatPrice(ad.amount) }}
                   </span>
-                  <button @click="deleteAdjustment(ad.id)" class="text-red-500 font-bold px-1">✕</button>
+                  <button @click="deleteAdjustment(ad.id)" :disabled="deletingAdjId === ad.id" class="text-red-500 font-bold px-1 disabled:opacity-40">✕</button>
                 </div>
               </div>
             </div>
@@ -317,9 +317,10 @@
             </div>
             <button
               @click="markPaid"
-              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shrink-0"
+              :disabled="isMarkingPaid"
+              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shrink-0 disabled:opacity-50"
             >
-              {{ activePayslip.is_paid ? '🔄 Cập nhật thanh toán' : '✅ Đánh Dấu Đã Trả Lương' }}
+              {{ isMarkingPaid ? 'Đang xử lý...' : (activePayslip.is_paid ? '🔄 Cập nhật thanh toán' : '✅ Đánh Dấu Đã Trả Lương') }}
             </button>
           </div>
         </div>
@@ -420,6 +421,9 @@ const activePayslip = ref(null)
 const showQrZoom = ref(false)
 const adjForm = ref({ type: 'bonus', amount: null, reason: '' })
 const payOpts = ref({ log_expense: false, expense_branch_id: 1 })
+const isAddingAdj = ref(false)
+const deletingAdjId = ref(null)
+const isMarkingPaid = ref(false)
 
 const activeVietQrUrl = computed(() => {
   const p = activePayslip.value
@@ -515,56 +519,73 @@ const openPayslipModal = (it) => {
 }
 
 const addAdjustment = async () => {
+  if (isAddingAdj.value) return
   if (!activePayslip.value || !adjForm.value.amount || adjForm.value.amount <= 0) {
     showToast('Vui lòng nhập số tiền hợp lệ > 0', 'warning')
     return
   }
-  const res = await adminFetch('/payroll/adjustments', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      employee_id: activePayslip.value.employee_id,
-      branch_id: activePayslip.value.primary_branch_id,
-      adjustment_date: toDate.value,
-      type: adjForm.value.type,
-      amount: adjForm.value.amount,
-      reason: adjForm.value.reason
+  isAddingAdj.value = true
+  try {
+    const res = await adminFetch('/payroll/adjustments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        employee_id: activePayslip.value.employee_id,
+        branch_id: activePayslip.value.primary_branch_id,
+        adjustment_date: toDate.value,
+        type: adjForm.value.type,
+        amount: adjForm.value.amount,
+        reason: adjForm.value.reason
+      })
     })
-  })
-  if (res.ok) {
-    showToast('Đã cập nhật khoản điều chỉnh!')
-    adjForm.value = { type: 'bonus', amount: null, reason: '' }
-    await fetchPayroll()
+    if (res.ok) {
+      showToast('Đã cập nhật khoản điều chỉnh!')
+      adjForm.value = { type: 'bonus', amount: null, reason: '' }
+      await fetchPayroll()
+    }
+  } finally {
+    isAddingAdj.value = false
   }
 }
 
 const deleteAdjustment = async (id) => {
-  const res = await adminFetch(`/payroll/adjustments/${id}`, { method: 'DELETE' })
-  if (res.ok) {
-    showToast('Đã xóa khoản điều chỉnh')
-    await fetchPayroll()
+  if (deletingAdjId.value) return
+  deletingAdjId.value = id
+  try {
+    const res = await adminFetch(`/payroll/adjustments/${id}`, { method: 'DELETE' })
+    if (res.ok) {
+      showToast('Đã xóa khoản điều chỉnh')
+      await fetchPayroll()
+    }
+  } finally {
+    deletingAdjId.value = null
   }
 }
 
 const markPaid = async () => {
-  if (!activePayslip.value) return
-  const res = await adminFetch('/payroll/mark-paid', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      employee_id: activePayslip.value.employee_id,
-      period_start: fromDate.value,
-      period_end: toDate.value,
-      log_expense: payOpts.value.log_expense,
-      expense_branch_id: payOpts.value.expense_branch_id
+  if (isMarkingPaid.value || !activePayslip.value) return
+  isMarkingPaid.value = true
+  try {
+    const res = await adminFetch('/payroll/mark-paid', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        employee_id: activePayslip.value.employee_id,
+        period_start: fromDate.value,
+        period_end: toDate.value,
+        log_expense: payOpts.value.log_expense,
+        expense_branch_id: payOpts.value.expense_branch_id
+      })
     })
-  })
-  const data = await res.json()
-  if (res.ok) {
-    showToast(data.message)
-    await fetchPayroll()
-  } else {
-    showToast(data.error || 'Lỗi xác nhận thanh toán', 'error')
+    const data = await res.json()
+    if (res.ok) {
+      showToast(data.message)
+      await fetchPayroll()
+    } else {
+      showToast(data.error || 'Lỗi xác nhận thanh toán', 'error')
+    }
+  } finally {
+    isMarkingPaid.value = false
   }
 }
 
