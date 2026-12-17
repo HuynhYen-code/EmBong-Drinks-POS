@@ -242,22 +242,12 @@
               </div>
             </div>
 
-            <!-- Châm thêm ly trong ca (nếu có khui bịch ly mới) -->
-            <div class="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-2">
-              <div class="text-xs font-extrabold text-blue-800">➕ Châm thêm ly bổ sung cuối ca (Nếu chưa bấm ghi ở khung Giữa Ca phía trên)</div>
-              <div v-if="midShiftRestockSummary.small > 0 || midShiftRestockSummary.large > 0" class="text-[11px] font-bold text-sky-700">
-                Hệ thống sẽ tự động cộng gộp với {{ midShiftRestockSummary.small }} ly 700ml &amp; {{ midShiftRestockSummary.large }} ly 1000ml bạn đã ghi giữa ca.
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Thêm bổ sung ly 700ml</label>
-                  <input v-model.number="closeForm.restocked_cup_small" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-gray-500 mb-1">Thêm bổ sung ly 1000ml</label>
-                  <input v-model.number="closeForm.restocked_cup_large" type="number" min="0" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm font-bold" />
-                </div>
-              </div>
+            <!-- Thông tin châm ly đã ghi giữa ca (chỉ hiển thị nhắc) -->
+            <div class="p-3 rounded-2xl bg-sky-50/60 border border-sky-100 text-xs font-semibold text-sky-800">
+              🥤 Đã ghi châm ly giữa ca:
+              <strong>{{ midShiftRestockSummary.small }} ly 700ml</strong> ·
+              <strong>{{ midShiftRestockSummary.large }} ly 1000ml</strong>.
+              <span class="text-sky-600">(Nếu có khui thêm ly mới chưa ghi, hãy bấm "+ Châm thêm ly" ở khung phía trên)</span>
             </div>
 
             <!-- Checklist nguyên liệu cuối ca -->
@@ -851,17 +841,13 @@
 
         <div class="space-y-2 text-xs sm:text-sm font-bold">
           <div v-if="discrepancyModal.has_cash_diff" class="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-800">
-            💵 Tiền cuối két thực đếm đang
-            <strong>{{ discrepancyModal.cash_direction === 'over' ? 'NHIỀU HƠN' : 'ÍT HƠN' }}</strong>
-            số tiền dự kiến của ca.
+            💵 Tiền cuối két thực đếm <strong>đang bị lệch</strong> so với dữ liệu trong ca.
           </div>
           <div v-if="discrepancyModal.has_cup_small_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-            🥤 Số ly 700ml thực đếm chưa khớp
-            (<strong>{{ discrepancyModal.cup_small_direction === 'over_used' ? 'hao hụt nhiều hơn số bán' : 'dư ly so với số bán' }}</strong>).
+            🥤 Số ly 700ml thực đếm <strong>đang bị lệch</strong> so với số bán trong ca.
           </div>
           <div v-if="discrepancyModal.has_cup_large_diff" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-            🥤 Số ly 1000ml thực đếm chưa khớp
-            (<strong>{{ discrepancyModal.cup_large_direction === 'over_used' ? 'hao hụt nhiều hơn số bán' : 'dư ly so với số bán' }}</strong>).
+            🥤 Số ly 1000ml thực đếm <strong>đang bị lệch</strong> so với số bán trong ca.
           </div>
         </div>
 
@@ -993,8 +979,6 @@ const closeForm = ref({
   close_cash: '',
   close_cup_small: '',
   close_cup_large: '',
-  restocked_cup_small: 0,
-  restocked_cup_large: 0,
   checklist: [],
   photo_url: '',
   photo_source: 'live_camera',
@@ -1221,8 +1205,6 @@ const submitCheckOut = async (confirmDiscrepancy = false) => {
         close_cash: closeForm.value.close_cash,
         close_cup_small: closeForm.value.close_cup_small,
         close_cup_large: closeForm.value.close_cup_large,
-        restocked_cup_small: closeForm.value.restocked_cup_small || 0,
-        restocked_cup_large: closeForm.value.restocked_cup_large || 0,
         close_checklist: closeForm.value.checklist,
         close_note: closeForm.value.note,
         close_photo_url: closeForm.value.photo_url,
@@ -1244,7 +1226,6 @@ const submitCheckOut = async (confirmDiscrepancy = false) => {
       showToast(data.message)
       closeForm.value = {
         close_cash: '', close_cup_small: '', close_cup_large: '',
-        restocked_cup_small: 0, restocked_cup_large: 0,
         checklist: buildChecklistFromTemplate(todayData.value.checklist_items),
         photo_url: '', photo_source: 'live_camera', note: ''
       }

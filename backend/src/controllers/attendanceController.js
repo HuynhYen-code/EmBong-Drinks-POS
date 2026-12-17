@@ -638,8 +638,6 @@ exports.checkOut = async (req, res) => {
         close_cash,
         close_cup_small,
         close_cup_large,
-        restocked_cup_small,
-        restocked_cup_large,
         close_checklist,
         close_note,
         close_photo_url,
@@ -795,10 +793,8 @@ exports.checkOut = async (req, res) => {
         const cleanCloseCupLarge = Math.max(0, parseInt(close_cup_large, 10) || 0);
         const midRestockSmall = Math.max(0, parseInt(midRestockRows[0]?.sum_small, 10) || 0);
         const midRestockLarge = Math.max(0, parseInt(midRestockRows[0]?.sum_large, 10) || 0);
-        const extraRestockSmall = Math.max(0, parseInt(restocked_cup_small, 10) || 0);
-        const extraRestockLarge = Math.max(0, parseInt(restocked_cup_large, 10) || 0);
-        const cleanRestockSmall = midRestockSmall + extraRestockSmall;
-        const cleanRestockLarge = midRestockLarge + extraRestockLarge;
+        const cleanRestockSmall = midRestockSmall;
+        const cleanRestockLarge = midRestockLarge;
 
         let expectedCloseCash = null;
         let cashDiff = null;
@@ -811,17 +807,14 @@ exports.checkOut = async (req, res) => {
             cupSmallDiff = ((parseInt(shift.open_cup_small, 10) || 0) + cleanRestockSmall - cleanCloseCupSmall) - posCupSmall;
             cupLargeDiff = ((parseInt(shift.open_cup_large, 10) || 0) + cleanRestockLarge - cleanCloseCupLarge) - posCupLarge;
 
-            // Đối soát mù (Blind-count): chỉ báo có lệch & chiều hướng (thiếu/dư), tuyệt đối KHÔNG lộ số dự kiến
+            // Đối soát mù tuyệt đối: chỉ báo mục nào bị lệch, không lộ số dự kiến hay chiều hướng ít/nhiều
             if (!confirm_discrepancy && (Math.abs(cashDiff) > 0 || cupSmallDiff !== 0 || cupLargeDiff !== 0)) {
                 return res.status(200).json({
                     needs_confirmation: true,
                     discrepancy_warning: {
                         has_cash_diff: Math.abs(cashDiff) > 0,
-                        cash_direction: cashDiff > 0 ? 'over' : (cashDiff < 0 ? 'short' : null),
                         has_cup_small_diff: cupSmallDiff !== 0,
-                        cup_small_direction: cupSmallDiff > 0 ? 'over_used' : (cupSmallDiff < 0 ? 'under_used' : null),
-                        has_cup_large_diff: cupLargeDiff !== 0,
-                        cup_large_direction: cupLargeDiff > 0 ? 'over_used' : (cupLargeDiff < 0 ? 'under_used' : null)
+                        has_cup_large_diff: cupLargeDiff !== 0
                     }
                 });
             }
