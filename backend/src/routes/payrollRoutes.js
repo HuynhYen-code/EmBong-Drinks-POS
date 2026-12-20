@@ -10,6 +10,7 @@ router.get('/payslip/:employeeId', requireAdmin, payrollController.getPayslip);
 router.post('/adjustments', requireAdmin, payrollController.addAdjustment);
 router.delete('/adjustments/:id', requireAdmin, payrollController.deleteAdjustment);
 router.post('/mark-paid', requireAdmin, payrollController.markPaid);
+router.delete('/payments/:id', requireAdmin, payrollController.deletePayment);
 router.get('/export-excel', requireAdmin, payrollController.exportExcel);
 
 module.exports = router;

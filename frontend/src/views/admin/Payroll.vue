@@ -132,9 +132,12 @@
             <td class="py-3.5 px-3 text-center">
               <div v-if="it.is_paid" class="space-y-0.5">
                 <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold inline-block">
-                  ✓ Đã trả
+                  {{ it.covered_by_payment && !it.exact_paid ? '✓ Đã trả (gộp kỳ)' : '✓ Đã trả' }}
                 </span>
-                <div class="text-[11px] font-bold text-emerald-700">{{ formatPrice(it.paid_amount) }}</div>
+                <div v-if="it.covered_by_payment && !it.exact_paid" class="text-[10px] font-semibold text-emerald-700">
+                  Trong kỳ {{ formatDateVN(it.covered_by_payment.period_start) }} – {{ formatDateVN(it.covered_by_payment.period_end) }}
+                </div>
+                <div v-else class="text-[11px] font-bold text-emerald-700">{{ formatPrice(it.paid_amount) }}</div>
               </div>
               <div v-else-if="it.paid_amount > 0" class="space-y-0.5">
                 <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-extrabold inline-block">
@@ -145,6 +148,12 @@
               <span v-else class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold">
                 Chưa trả
               </span>
+              <div v-if="it.has_duplicate_payments" class="mt-1">
+                <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 text-[10px] font-extrabold inline-flex items-center gap-1">
+                  <AlertTriangle class="w-3 h-3" />
+                  <span>Trùng phiếu</span>
+                </span>
+              </div>
             </td>
             <td class="py-3.5 px-3 text-right">
               <button
@@ -168,12 +177,21 @@
             <div class="font-extrabold text-base text-textmain">{{ it.full_name }}</div>
             <div class="text-xs text-gray-500 font-semibold">{{ it.primary_branch_code }} · {{ roleStatusLabel(it) }} · {{ it.shifts_count }} ca ({{ formatMinutesHM(it.total_minutes) }})</div>
           </div>
-          <span :class="[
-            'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0',
-            it.is_paid ? 'bg-emerald-100 text-emerald-700' : (it.paid_amount > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-50 text-amber-700')
-          ]">
-            {{ it.is_paid ? `✓ Đã trả ${formatPrice(it.paid_amount)}` : (it.paid_amount > 0 ? `Đã trả ${formatPrice(it.paid_amount)}` : 'Chưa trả') }}
-          </span>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span :class="[
+              'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0',
+              it.is_paid ? 'bg-emerald-100 text-emerald-700' : (it.paid_amount > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-50 text-amber-700')
+            ]">
+              {{ it.is_paid ? (it.covered_by_payment && !it.exact_paid ? '✓ Đã trả (gộp kỳ)' : `✓ Đã trả ${formatPrice(it.paid_amount)}`) : (it.paid_amount > 0 ? `Đã trả ${formatPrice(it.paid_amount)}` : 'Chưa trả') }}
+            </span>
+            <span v-if="it.covered_by_payment && !it.exact_paid" class="text-[10px] font-semibold text-emerald-700">
+              {{ formatDateVN(it.covered_by_payment.period_start) }} – {{ formatDateVN(it.covered_by_payment.period_end) }}
+            </span>
+            <span v-if="it.has_duplicate_payments" class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 text-[10px] font-extrabold inline-flex items-center gap-1">
+              <AlertTriangle class="w-3 h-3" />
+              <span>Trùng phiếu</span>
+            </span>
+          </div>
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-gray-100">
@@ -340,13 +358,79 @@
             </div>
           </div>
 
+          <!-- Lịch sử phiếu thanh toán trong kỳ -->
+          <div v-if="activePayslip.payments_in_period && activePayslip.payments_in_period.length > 0" class="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2.5">
+            <h4 class="font-bold text-sm text-indigo-950 inline-flex items-center gap-1.5">
+              <Banknote class="w-4 h-4 text-indigo-600 shrink-0" />
+              <span>Lịch sử phiếu thanh toán liên quan kỳ này</span>
+            </h4>
+            <div v-if="activePayslip.has_duplicate_payments" class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900 flex items-start gap-2">
+              <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>Phát hiện phiếu thanh toán tuần/tháng bị <strong>trùng kỳ</strong>. Hệ thống đã tự loại trừ khi tính tổng, nhưng bạn nên bấm <strong>Hủy phiếu</strong> ở dòng bị đánh dấu <strong>Trùng kỳ</strong> để dữ liệu sạch sẽ.</span>
+            </div>
+            <div class="space-y-2">
+              <div
+                v-for="pm in activePayslip.payments_in_period"
+                :key="pm.id"
+                :class="[
+                  'flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs bg-white',
+                  pm.is_redundant ? 'border-red-300 bg-red-50/40' : 'border-indigo-100'
+                ]"
+              >
+                <div class="space-y-0.5">
+                  <div class="flex flex-wrap items-center gap-1.5 font-extrabold text-textmain">
+                    <span>{{ formatDateVN(pm.period_start) }} – {{ formatDateVN(pm.period_end) }}</span>
+                    <span :class="[
+                      'px-2 py-0.5 rounded-full text-[10px] font-extrabold',
+                      pm.relation === 'exact' ? 'bg-emerald-100 text-emerald-700' :
+                      pm.relation === 'covering' ? 'bg-indigo-100 text-indigo-700' :
+                      pm.relation === 'sub' ? 'bg-blue-100 text-blue-700' :
+                      'bg-amber-100 text-amber-800'
+                    ]">
+                      {{ paymentRelationLabel(pm.relation) }}
+                    </span>
+                    <span v-if="pm.is_redundant" class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200 text-[10px] font-extrabold">
+                      Trùng kỳ
+                    </span>
+                  </div>
+                  <div class="text-[11px] font-medium text-gray-500">
+                    Xác nhận lúc {{ pm.paid_at }}<span v-if="pm.note"> · {{ pm.note }}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <span class="font-black text-sm text-indigo-700 tabular-nums">{{ formatPrice(pm.net_pay) }}</span>
+                  <button
+                    type="button"
+                    @click="deletePayment(pm)"
+                    :disabled="deletingPaymentId === pm.id"
+                    class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-[11px] inline-flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                    <span>{{ deletingPaymentId === pm.id ? 'Đang hủy...' : 'Hủy phiếu' }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Đánh dấu Đã trả lương -->
           <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="space-y-1 text-xs">
               <div class="font-extrabold text-emerald-900">
-                {{ activePayslip.is_paid ? `✓ Đã xác nhận trả lương lúc ${activePayslip.paid_at}` : 'Xác nhận đã thanh toán kỳ lương này cho nhân viên' }}
+                <template v-if="activePayslip.covered_by_payment && !activePayslip.exact_paid">
+                  ✓ Kỳ lương này đã được thanh toán gộp trong phiếu {{ formatDateVN(activePayslip.covered_by_payment.period_start) }} – {{ formatDateVN(activePayslip.covered_by_payment.period_end) }} ({{ formatPrice(activePayslip.covered_by_payment.net_pay) }})
+                </template>
+                <template v-else-if="activePayslip.exact_paid">
+                  ✓ Đã xác nhận trả lương lúc {{ activePayslip.paid_at }}
+                </template>
+                <template v-else-if="hasSubPayments">
+                  Đã trả {{ formatPrice(activePayslip.paid_amount) }} ở các kỳ con · Còn lại {{ formatPrice(activePayslip.unpaid_amount) }}
+                </template>
+                <template v-else>
+                  Xác nhận đã thanh toán kỳ lương này cho nhân viên
+                </template>
               </div>
-              <label class="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer">
+              <label v-if="!(activePayslip.covered_by_payment && !activePayslip.exact_paid)" class="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer">
                 <input type="checkbox" v-model="payOpts.log_expense" />
                 <span>Tự động ghi khoản chi "Lương / Phụ cấp" vào sổ két chi nhánh</span>
                 <select v-if="payOpts.log_expense" v-model="payOpts.expense_branch_id" class="px-2 py-0.5 bg-white border border-gray-200 rounded-lg font-bold">
@@ -355,13 +439,18 @@
               </label>
             </div>
             <button
-              @click="markPaid"
-              :disabled="isMarkingPaid"
-              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shrink-0 disabled:opacity-50 inline-flex items-center gap-1.5"
+              @click="markPaid(false)"
+              :disabled="isMarkingPaid || Boolean(activePayslip.covered_by_payment && !activePayslip.exact_paid)"
+              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shrink-0 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
             >
-              <RefreshCw v-if="activePayslip.is_paid" class="w-3.5 h-3.5" />
+              <RefreshCw v-if="activePayslip.exact_paid" class="w-3.5 h-3.5" />
               <CheckCircle2 v-else class="w-3.5 h-3.5" />
-              <span>{{ isMarkingPaid ? 'Đang xử lý...' : (activePayslip.is_paid ? 'Cập nhật thanh toán' : 'Đánh Dấu Đã Trả Lương') }}</span>
+              <span>{{
+                isMarkingPaid ? 'Đang xử lý...' :
+                (activePayslip.covered_by_payment && !activePayslip.exact_paid ? 'Đã Trả Trong Kỳ Lớn' :
+                (activePayslip.exact_paid ? 'Cập nhật thanh toán' :
+                (hasSubPayments ? 'Gộp & Xác Nhận Trả Đủ Kỳ Này' : 'Đánh Dấu Đã Trả Lương')))
+              }}</span>
             </button>
           </div>
         </div>
@@ -415,8 +504,10 @@
         </div>
 
         <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
-          <div class="text-[11px] font-bold uppercase text-emerald-700">Số tiền chuyển khoản</div>
-          <div class="font-black text-2xl text-emerald-700">{{ formatPrice(activePayslip.net_pay) }}</div>
+          <div class="text-[11px] font-bold uppercase text-emerald-700">
+            {{ qrPayAmount < activePayslip.net_pay ? 'Còn lại cần chuyển' : 'Số tiền chuyển khoản' }}
+          </div>
+          <div class="font-black text-2xl text-emerald-700">{{ formatPrice(qrPayAmount) }}</div>
         </div>
 
         <button
@@ -433,7 +524,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { FileSpreadsheet, AlertTriangle, Banknote, FileText, X, ZoomIn, Plus, RefreshCw, CheckCircle2, ImageDown } from 'lucide-vue-next'
+import { FileSpreadsheet, AlertTriangle, Banknote, FileText, X, ZoomIn, Plus, RefreshCw, CheckCircle2, ImageDown, Trash2 } from 'lucide-vue-next'
 import {
   getTodayVN,
   getCurrentMonthVN,
@@ -471,16 +562,30 @@ const adjForm = ref({ type: 'bonus', amount: null, reason: '' })
 const payOpts = ref({ log_expense: false, expense_branch_id: 1 })
 const isAddingAdj = ref(false)
 const deletingAdjId = ref(null)
+const deletingPaymentId = ref(null)
 const isMarkingPaid = ref(false)
+
+const qrPayAmount = computed(() => {
+  const p = activePayslip.value
+  if (!p) return 0
+  if (p.paid_amount > 0 && p.unpaid_amount > 0) return Number(p.unpaid_amount)
+  return Number(p.net_pay) || 0
+})
+
+const hasSubPayments = computed(() => {
+  const p = activePayslip.value
+  if (!p || !Array.isArray(p.payments_in_period)) return false
+  return p.payments_in_period.some(pm => pm.relation === 'sub')
+})
 
 const activeVietQrUrl = computed(() => {
   const p = activePayslip.value
-  if (!p || !p.bank_bin || !p.bank_account_no || !(Number(p.net_pay) > 0)) return ''
+  if (!p || !p.bank_bin || !p.bank_account_no || !(qrPayAmount.value > 0)) return ''
   return buildVietQrUrl({
     bank_bin: p.bank_bin,
     account_no: p.bank_account_no,
     account_name: p.bank_account_name,
-    amount: p.net_pay,
+    amount: qrPayAmount.value,
     memo: `Luong ${p.full_name} ${p.period_start}`
   })
 })
@@ -541,6 +646,13 @@ const adjLabel = (t) => ({
   deduction: 'Phạt / Trừ',
   advance: 'Ứng lương'
 }[t] || t)
+
+const paymentRelationLabel = (rel) => ({
+  exact: 'Kỳ này',
+  covering: 'Gộp kỳ lớn',
+  sub: 'Kỳ con',
+  partial: 'Giao kỳ'
+}[rel] || rel)
 
 const fetchPayroll = async () => {
   const bParam = selectedAdminBranchId.value || 'all'
@@ -610,11 +722,31 @@ const deleteAdjustment = async (id) => {
   }
 }
 
-const markPaid = async () => {
+const deletePayment = async (pm) => {
+  if (deletingPaymentId.value || !pm?.id) return
+  const ok = confirm(`Bạn có chắc muốn hủy phiếu thanh toán kỳ ${formatDateVN(pm.period_start)} – ${formatDateVN(pm.period_end)} (${formatPrice(pm.net_pay)})?`)
+  if (!ok) return
+  deletingPaymentId.value = pm.id
+  try {
+    const res = await adminFetch(`/payroll/payments/${pm.id}`, { method: 'DELETE' })
+    const data = await res.json().catch(() => ({}))
+    if (res.ok) {
+      showToast(data.message || 'Đã hủy phiếu thanh toán lương!')
+      await fetchPayroll()
+    } else {
+      showToast(data.error || 'Không thể hủy phiếu thanh toán', 'error')
+    }
+  } finally {
+    deletingPaymentId.value = null
+  }
+}
+
+const markPaid = async (consolidateSubPeriods = false) => {
   if (isMarkingPaid.value || !activePayslip.value) return
   isMarkingPaid.value = true
   try {
-    const res = await adminFetch('/payroll/mark-paid', {
+    let consolidate = consolidateSubPeriods === true
+    const submitRequest = async () => adminFetch('/payroll/mark-paid', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -622,10 +754,24 @@ const markPaid = async () => {
         period_start: fromDate.value,
         period_end: toDate.value,
         log_expense: payOpts.value.log_expense,
-        expense_branch_id: payOpts.value.expense_branch_id
+        expense_branch_id: payOpts.value.expense_branch_id,
+        consolidate_sub_periods: consolidate
       })
     })
-    const data = await res.json()
+
+    let res = await submitRequest()
+    let data = await res.json().catch(() => ({}))
+
+    if (res.status === 409 && data.code === 'OVERLAPPING_SUB_PAYMENTS' && !consolidate) {
+      const ok = confirm(
+        `${data.error}\n\nBạn có muốn gộp các phiếu kỳ con vào phiếu kỳ lớn (${formatDateVN(fromDate.value)} – ${formatDateVN(toDate.value)}) và xác nhận đã trả đủ?`
+      )
+      if (!ok) return
+      consolidate = true
+      res = await submitRequest()
+      data = await res.json().catch(() => ({}))
+    }
+
     if (res.ok) {
       showToast(data.message)
       await fetchPayroll()

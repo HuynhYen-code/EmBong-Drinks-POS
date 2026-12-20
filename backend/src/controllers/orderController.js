@@ -2,6 +2,7 @@ const db = require('../config/db');
 const { ensureOrdersColumns } = require('../config/autoMigrate');
 const { getCache, setCache } = require('../utils/cache');
 const { STYLES, buildXlsxWorkbook } = require('../utils/excelBuilder');
+const { summarizePaidPayments } = require('../utils/payrollHelper');
 const {
     getVietnamDateStr,
     getVietnamMonthStr,
@@ -485,22 +486,30 @@ exports.getStats = async (req, res) => {
         const salaryBranchSql = branchId ? ' AND e.primary_branch_id = ?' : '';
 
         const weekSalaryPromise = db.query(`
-            SELECT COALESCE(SUM(pp.net_pay), 0) AS total_paid, COUNT(pp.id) AS payment_count
+            SELECT pp.id, pp.employee_id,
+                   DATE_FORMAT(pp.period_start, '%Y-%m-%d') as period_start,
+                   DATE_FORMAT(pp.period_end, '%Y-%m-%d') as period_end,
+                   pp.net_pay,
+                   DATE_FORMAT(pp.paid_at, '%Y-%m-%d %H:%i') as paid_at
             FROM payroll_payments pp
             JOIN employees e ON pp.employee_id = e.id
             WHERE pp.paid_at IS NOT NULL
               AND pp.paid_at >= ? AND pp.paid_at <= ? ${salaryBranchSql}
         `, [`${weekStart} 00:00:00`, `${weekEnd} 23:59:59`, ...branchParam])
-            .catch(() => [[{ total_paid: 0, payment_count: 0 }]]);
+            .catch(() => [[]]);
 
         const monthSalaryPromise = db.query(`
-            SELECT COALESCE(SUM(pp.net_pay), 0) AS total_paid, COUNT(pp.id) AS payment_count
+            SELECT pp.id, pp.employee_id,
+                   DATE_FORMAT(pp.period_start, '%Y-%m-%d') as period_start,
+                   DATE_FORMAT(pp.period_end, '%Y-%m-%d') as period_end,
+                   pp.net_pay,
+                   DATE_FORMAT(pp.paid_at, '%Y-%m-%d %H:%i') as paid_at
             FROM payroll_payments pp
             JOIN employees e ON pp.employee_id = e.id
             WHERE pp.paid_at IS NOT NULL
               AND pp.paid_at >= ? AND pp.paid_at <= ? ${salaryBranchSql}
         `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam])
-            .catch(() => [[{ total_paid: 0, payment_count: 0 }]]);
+            .catch(() => [[]]);
 
         const [results, [weekSalaryRows], [monthSalaryRows]] = await Promise.all([
             Promise.all(queries),
@@ -586,10 +595,12 @@ exports.getStats = async (req, res) => {
         const monthProfit = parseFloat(monthStats[0].month_profit) || 0;
         const monthExpensesTotal = parseFloat(monthExpensesData[0].total_expenses) || 0;
         const monthNonSalaryExpenses = parseFloat(monthExpensesData[0].non_salary_expenses ?? monthExpensesData[0].total_expenses) || 0;
-        const monthPaidSalary = parseFloat(monthSalaryRows?.[0]?.total_paid) || 0;
-        const monthPaidSalaryCount = parseInt(monthSalaryRows?.[0]?.payment_count, 10) || 0;
-        const weekPaidSalary = parseFloat(weekSalaryRows?.[0]?.total_paid) || 0;
-        const weekPaidSalaryCount = parseInt(weekSalaryRows?.[0]?.payment_count, 10) || 0;
+        const monthSalarySummary = summarizePaidPayments(monthSalaryRows || []);
+        const weekSalarySummary = summarizePaidPayments(weekSalaryRows || []);
+        const monthPaidSalary = monthSalarySummary.total_paid;
+        const monthPaidSalaryCount = monthSalarySummary.payment_count;
+        const weekPaidSalary = weekSalarySummary.total_paid;
+        const weekPaidSalaryCount = weekSalarySummary.payment_count;
         const monthNetProfit = monthProfit - monthNonSalaryExpenses - monthPaidSalary;
 
         res.json({

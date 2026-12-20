@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const { getVietnamDateStr, getVietnamDateTimeStr, getWeekStartMonday, addDays, formatDateVN } = require('../utils/dateHelper');
 const { STYLES, buildXlsxWorkbook } = require('../utils/excelBuilder');
+const { rangeCovers, dedupeEmployeePayments } = require('../utils/payrollHelper');
 
 async function computePayroll({ fromDate, toDate, branchId = null, employeeId = null }) {
     const empFilter = employeeId ? ' AND e.id = ?' : '';
@@ -19,10 +20,10 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
     if (employeeId) adjParams.push(employeeId);
 
     const payEmpFilter = employeeId ? ' AND employee_id = ?' : '';
-    const payParams = [fromDate, toDate];
+    const payParams = [toDate, fromDate];
     if (employeeId) payParams.push(employeeId);
 
-    const [[employees], [attendances], [adjustments], [payments], [periodPaidRows]] = await Promise.all([
+    const [[employees], [attendances], [adjustments], [overlappingPayments]] = await Promise.all([
         db.query(`
             SELECT e.id, e.full_name, e.phone, e.role, e.employment_status,
                    e.primary_branch_id, e.hourly_rate, e.probation_target_shifts,
@@ -71,19 +72,16 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
         `, adjParams),
 
         db.query(`
-            SELECT employee_id, net_pay, DATE_FORMAT(paid_at, '%Y-%m-%d %H:%i') as paid_at, note
-            FROM payroll_payments
-            WHERE period_start = ? AND period_end = ? ${payEmpFilter}
-        `, payParams),
-
-        db.query(`
-            SELECT employee_id,
-                   COALESCE(SUM(net_pay), 0) as paid_amount,
-                   COUNT(*) as paid_count
+            SELECT id, employee_id,
+                   DATE_FORMAT(period_start, '%Y-%m-%d') as period_start,
+                   DATE_FORMAT(period_end, '%Y-%m-%d') as period_end,
+                   net_pay,
+                   DATE_FORMAT(paid_at, '%Y-%m-%d %H:%i') as paid_at,
+                   note
             FROM payroll_payments
             WHERE paid_at IS NOT NULL
-              AND period_start >= ? AND period_end <= ? ${payEmpFilter}
-            GROUP BY employee_id
+              AND period_start <= ? AND period_end >= ? ${payEmpFilter}
+            ORDER BY period_start ASC, period_end ASC, id DESC
         `, payParams).catch(() => [[]])
     ]);
 
@@ -107,27 +105,37 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
         });
     }
 
-    const payByEmp = new Map(payments.map(p => [p.employee_id, p]));
-    const periodPaidByEmp = new Map(
-        (periodPaidRows || []).map(p => [
-            p.employee_id,
-            {
-                paid_amount: Math.round(parseFloat(p.paid_amount) || 0),
-                paid_count: parseInt(p.paid_count, 10) || 0
-            }
-        ])
-    );
+    const paymentsByEmp = new Map();
+    for (const p of (overlappingPayments || [])) {
+        if (!paymentsByEmp.has(p.employee_id)) paymentsByEmp.set(p.employee_id, []);
+        paymentsByEmp.get(p.employee_id).push({
+            ...p,
+            net_pay: Math.round(parseFloat(p.net_pay) || 0)
+        });
+    }
 
     const items = [];
     for (const emp of employees) {
         const shifts = attByEmp.get(emp.id) || [];
         const adjs = adjByEmp.get(emp.id) || [];
-        const payment = payByEmp.get(emp.id) || null;
+        const empOverlaps = paymentsByEmp.get(emp.id) || [];
         const includeBranchPaid = !branchId || Number(emp.primary_branch_id) === Number(branchId) || shifts.length > 0 || adjs.length > 0;
-        const paidStat = includeBranchPaid ? (periodPaidByEmp.get(emp.id) || { paid_amount: 0, paid_count: 0 }) : { paid_amount: 0, paid_count: 0 };
 
-        // Bỏ qua nhân viên đã nghỉ việc nếu không có ca/điều chỉnh nào trong kỳ
-        if (emp.employment_status === 'resigned' && shifts.length === 0 && adjs.length === 0 && !payment && paidStat.paid_count === 0) {
+        const exactPayment = empOverlaps.find(p => p.period_start === fromDate && p.period_end === toDate) || null;
+        const coveringPayment = empOverlaps.find(p =>
+            !(p.period_start === fromDate && p.period_end === toDate) &&
+            rangeCovers(p.period_start, p.period_end, fromDate, toDate)
+        ) || null;
+        const containedRows = empOverlaps.filter(p => rangeCovers(fromDate, toDate, p.period_start, p.period_end));
+        const { effective, redundant } = dedupeEmployeePayments(containedRows);
+        const redundantIdSet = new Set(redundant.map(r => r.id));
+        if (exactPayment && coveringPayment) {
+            redundantIdSet.add(exactPayment.id);
+        }
+        const hasDuplicatePayments = redundant.length > 0 || Boolean(exactPayment && coveringPayment);
+
+        // Bỏ qua nhân viên đã nghỉ việc nếu không có ca/điều chỉnh/phiếu trả nào trong kỳ
+        if (emp.employment_status === 'resigned' && shifts.length === 0 && adjs.length === 0 && empOverlaps.length === 0) {
             continue;
         }
 
@@ -143,8 +151,57 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
         }
 
         const netPay = Math.round(shiftPay + bonusTotal - deductionTotal);
-        const paidAmount = paidStat.paid_amount;
-        const unpaidAmount = Math.max(0, netPay - paidAmount);
+
+        let isPaid = false;
+        let paidAmount = 0;
+        let unpaidAmount = Math.max(0, netPay);
+        let paidCount = 0;
+        let paidAt = null;
+        let paymentNote = '';
+
+        if (includeBranchPaid) {
+            if (exactPayment) {
+                isPaid = true;
+                paidAmount = exactPayment.net_pay;
+                unpaidAmount = Math.max(0, netPay - paidAmount);
+                paidCount = 1;
+                paidAt = exactPayment.paid_at || null;
+                paymentNote = exactPayment.note || '';
+            } else if (coveringPayment) {
+                isPaid = true;
+                paidAmount = Math.max(0, netPay);
+                unpaidAmount = 0;
+                paidCount = 1;
+                paidAt = coveringPayment.paid_at || null;
+                paymentNote = coveringPayment.note || '';
+            } else {
+                paidAmount = effective.reduce((s, p) => s + p.net_pay, 0);
+                unpaidAmount = Math.max(0, netPay - paidAmount);
+                paidCount = effective.length;
+                isPaid = netPay > 0 && unpaidAmount === 0;
+            }
+        }
+
+        const paymentsInPeriod = empOverlaps.map(p => {
+            let relation = 'partial';
+            if (p.period_start === fromDate && p.period_end === toDate) {
+                relation = 'exact';
+            } else if (rangeCovers(p.period_start, p.period_end, fromDate, toDate)) {
+                relation = 'covering';
+            } else if (rangeCovers(fromDate, toDate, p.period_start, p.period_end)) {
+                relation = 'sub';
+            }
+            return {
+                id: p.id,
+                period_start: p.period_start,
+                period_end: p.period_end,
+                net_pay: p.net_pay,
+                paid_at: p.paid_at,
+                note: p.note || '',
+                relation,
+                is_redundant: redundantIdSet.has(p.id)
+            };
+        });
 
         items.push({
             employee_id: emp.id,
@@ -171,12 +228,22 @@ async function computePayroll({ fromDate, toDate, branchId = null, employeeId = 
             bonus_total: bonusTotal,
             deduction_total: deductionTotal,
             net_pay: netPay,
-            is_paid: Boolean(payment && payment.paid_at),
-            paid_at: payment?.paid_at || null,
+            is_paid: isPaid,
+            exact_paid: Boolean(exactPayment),
+            covered_by_payment: coveringPayment ? {
+                id: coveringPayment.id,
+                period_start: coveringPayment.period_start,
+                period_end: coveringPayment.period_end,
+                net_pay: coveringPayment.net_pay,
+                paid_at: coveringPayment.paid_at
+            } : null,
+            has_duplicate_payments: hasDuplicatePayments,
+            payments_in_period: paymentsInPeriod,
+            paid_at: paidAt,
             paid_amount: paidAmount,
             unpaid_amount: unpaidAmount,
-            paid_payments_count: paidStat.paid_count,
-            payment_note: payment?.note || '',
+            paid_payments_count: paidCount,
+            payment_note: paymentNote,
             shifts,
             adjustments: adjs
         });
@@ -248,6 +315,8 @@ exports.getMyPayslip = async (req, res) => {
         }
         // Ẩn thông tin đối soát nội bộ trong từng dòng ca
         const item = data.items[0];
+        delete item.has_duplicate_payments;
+        delete item.payments_in_period;
         item.shifts = item.shifts.map(s => ({
             id: s.id,
             branch_code: s.branch_code,
@@ -305,60 +374,179 @@ exports.deleteAdjustment = async (req, res) => {
 };
 
 exports.markPaid = async (req, res) => {
-    const { employee_id, period_start, period_end, note, log_expense, expense_branch_id } = req.body || {};
+    const {
+        employee_id,
+        period_start,
+        period_end,
+        note,
+        log_expense,
+        expense_branch_id,
+        consolidate_sub_periods
+    } = req.body || {};
     if (!employee_id || !period_start || !period_end) {
         return res.status(400).json({ error: 'Thiếu thông tin nhân viên hoặc kỳ lương' });
     }
 
+    const empId = parseInt(employee_id, 10);
     try {
         const data = await computePayroll({
             fromDate: period_start,
             toDate: period_end,
-            employeeId: parseInt(employee_id, 10)
+            employeeId: empId
         });
         const item = data.items[0];
         if (!item) return res.status(404).json({ error: 'Không tìm thấy nhân viên' });
 
-        const nowStr = getVietnamDateTimeStr();
-        await db.query(
-            `INSERT INTO payroll_payments (employee_id, period_start, period_end, shift_pay, bonus_total, deduction_total, net_pay, paid_at, note)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-                shift_pay = VALUES(shift_pay),
-                bonus_total = VALUES(bonus_total),
-                deduction_total = VALUES(deduction_total),
-                net_pay = VALUES(net_pay),
-                paid_at = VALUES(paid_at),
-                note = VALUES(note)`,
-            [
-                item.employee_id,
-                period_start,
-                period_end,
-                item.shift_pay,
-                item.bonus_total,
-                item.deduction_total,
-                item.net_pay,
-                nowStr,
-                String(note || '').trim().slice(0, 255)
-            ]
+        const [existingRows] = await db.query(
+            `SELECT id,
+                    DATE_FORMAT(period_start, '%Y-%m-%d') as period_start,
+                    DATE_FORMAT(period_end, '%Y-%m-%d') as period_end,
+                    net_pay,
+                    DATE_FORMAT(paid_at, '%Y-%m-%d %H:%i') as paid_at,
+                    note
+             FROM payroll_payments
+             WHERE employee_id = ?
+               AND paid_at IS NOT NULL
+               AND period_start <= ? AND period_end >= ?
+             ORDER BY period_start ASC, period_end ASC, id DESC`,
+            [empId, period_end, period_start]
         );
 
-        if (log_expense && item.net_pay > 0) {
-            const expBranch = parseInt(expense_branch_id || item.primary_branch_id, 10) || 1;
-            await db.query(
-                `INSERT INTO expenses (branch_id, employee_id, date, category, amount, description)
-                 VALUES (?, ?, ?, 'Lương / Phụ cấp', ?, ?)`,
-                [
-                    expBranch,
-                    item.employee_id,
-                    getVietnamDateStr(),
-                    item.net_pay,
-                    `Trả lương ${item.full_name} (${formatDateVN(period_start)} - ${formatDateVN(period_end)})`
-                ]
-            );
+        const normalizedRows = existingRows.map(r => ({
+            ...r,
+            net_pay: Math.round(parseFloat(r.net_pay) || 0)
+        }));
+
+        const exactRow = normalizedRows.find(r => r.period_start === period_start && r.period_end === period_end) || null;
+        const coveringRows = normalizedRows.filter(r =>
+            !(r.period_start === period_start && r.period_end === period_end) &&
+            rangeCovers(r.period_start, r.period_end, period_start, period_end)
+        );
+        const subRows = normalizedRows.filter(r =>
+            !(r.period_start === period_start && r.period_end === period_end) &&
+            rangeCovers(period_start, period_end, r.period_start, r.period_end)
+        );
+        const partialRows = normalizedRows.filter(r =>
+            !(r.period_start === period_start && r.period_end === period_end) &&
+            !rangeCovers(r.period_start, r.period_end, period_start, period_end) &&
+            !rangeCovers(period_start, period_end, r.period_start, r.period_end)
+        );
+
+        if (coveringRows.length > 0) {
+            const c = coveringRows[0];
+            return res.status(409).json({
+                code: 'COVERED_BY_PARENT_PAYMENT',
+                error: `Kỳ lương này đã nằm trong phiếu thanh toán lớn hơn (${formatDateVN(c.period_start)} – ${formatDateVN(c.period_end)}, ${c.net_pay.toLocaleString('vi-VN')} đ). Không cần xác nhận trả trùng.`,
+                overlapping_payments: coveringRows
+            });
         }
 
-        res.json({ message: `Đã xác nhận thanh toán lương cho ${item.full_name}!` });
+        if (partialRows.length > 0) {
+            const p = partialRows[0];
+            return res.status(409).json({
+                code: 'PARTIAL_OVERLAP_PAYMENT',
+                error: `Kỳ lương bị giao một phần với phiếu đã thanh toán (${formatDateVN(p.period_start)} – ${formatDateVN(p.period_end)}, ${p.net_pay.toLocaleString('vi-VN')} đ). Vui lòng kiểm tra hoặc hủy phiếu cũ trước.`,
+                overlapping_payments: partialRows
+            });
+        }
+
+        if (subRows.length > 0 && !consolidate_sub_periods) {
+            const alreadyPaid = dedupeEmployeePayments(subRows).effective.reduce((s, p) => s + p.net_pay, 0);
+            const remaining = Math.max(0, item.net_pay - alreadyPaid);
+            return res.status(409).json({
+                code: 'OVERLAPPING_SUB_PAYMENTS',
+                error: `Đã có ${subRows.length} phiếu trả lương kỳ con nằm trong khoảng này (đã trả ${alreadyPaid.toLocaleString('vi-VN')} đ). Số còn lại cần trả thêm là ${remaining.toLocaleString('vi-VN')} đ.`,
+                overlapping_payments: subRows,
+                already_paid_amount: alreadyPaid,
+                remaining_amount: remaining
+            });
+        }
+
+        const previouslyPaid = exactRow
+            ? exactRow.net_pay
+            : (consolidate_sub_periods && subRows.length > 0
+                ? dedupeEmployeePayments(subRows).effective.reduce((s, p) => s + p.net_pay, 0)
+                : 0);
+
+        const nowStr = getVietnamDateTimeStr();
+        const conn = await db.getConnection();
+        try {
+            await conn.beginTransaction();
+
+            if (consolidate_sub_periods && subRows.length > 0) {
+                const subIds = subRows.map(r => r.id);
+                await conn.query('DELETE FROM payroll_payments WHERE id IN (?)', [subIds]);
+            }
+
+            await conn.query(
+                `INSERT INTO payroll_payments (employee_id, period_start, period_end, shift_pay, bonus_total, deduction_total, net_pay, paid_at, note)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                    shift_pay = VALUES(shift_pay),
+                    bonus_total = VALUES(bonus_total),
+                    deduction_total = VALUES(deduction_total),
+                    net_pay = VALUES(net_pay),
+                    paid_at = VALUES(paid_at),
+                    note = VALUES(note)`,
+                [
+                    item.employee_id,
+                    period_start,
+                    period_end,
+                    item.shift_pay,
+                    item.bonus_total,
+                    item.deduction_total,
+                    item.net_pay,
+                    nowStr,
+                    String(note || '').trim().slice(0, 255)
+                ]
+            );
+
+            if (log_expense) {
+                const expenseAmount = Math.max(0, item.net_pay - previouslyPaid);
+                if (expenseAmount > 0) {
+                    const expBranch = parseInt(expense_branch_id || item.primary_branch_id, 10) || 1;
+                    const descSuffix = previouslyPaid > 0 ? ' - Phần chênh lệch còn lại' : '';
+                    await conn.query(
+                        `INSERT INTO expenses (branch_id, employee_id, date, category, amount, description)
+                         VALUES (?, ?, ?, 'Lương / Phụ cấp', ?, ?)`,
+                        [
+                            expBranch,
+                            item.employee_id,
+                            getVietnamDateStr(),
+                            expenseAmount,
+                            `Trả lương ${item.full_name} (${formatDateVN(period_start)} - ${formatDateVN(period_end)})${descSuffix}`
+                        ]
+                    );
+                }
+            }
+
+            await conn.commit();
+        } catch (txErr) {
+            await conn.rollback();
+            throw txErr;
+        } finally {
+            conn.release();
+        }
+
+        const msg = consolidate_sub_periods && subRows.length > 0
+            ? `Đã gộp ${subRows.length} phiếu kỳ con và xác nhận thanh toán đủ kỳ lương cho ${item.full_name}!`
+            : `Đã xác nhận thanh toán lương cho ${item.full_name}!`;
+        res.json({ message: msg });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+};
+
+exports.deletePayment = async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!id) return res.status(400).json({ error: 'ID phiếu thanh toán không hợp lệ' });
+
+    try {
+        const [result] = await db.query('DELETE FROM payroll_payments WHERE id = ?', [id]);
+        if (!result || result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Không tìm thấy phiếu thanh toán lương' });
+        }
+        res.json({ message: 'Đã hủy phiếu xác nhận thanh toán lương!' });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
