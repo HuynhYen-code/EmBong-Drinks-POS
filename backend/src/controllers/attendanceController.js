@@ -314,7 +314,7 @@ exports.checkIn = async (req, res) => {
 
         // Kiểm tra GPS
         let distanceM = null;
-        const hasLatLng = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '';
+        const hasLatLng = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '' && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
         if (branch.latitude !== null && branch.longitude !== null) {
             if (hasLatLng) {
                 distanceM = haversineMeters(lat, lng, branch.latitude, branch.longitude);
@@ -327,6 +327,11 @@ exports.checkIn = async (req, res) => {
                     flags.push('outside_gps');
                 }
             } else {
+                if (Number(branch.strict_geofence) === 1) {
+                    return res.status(400).json({
+                        error: `Chi nhánh ${branch.name} yêu cầu bật GPS để xác thực vị trí khi mở ca. Vui lòng bật Dịch vụ định vị trên điện thoại, cấp quyền Vị trí cho Safari/Chrome và bấm "Lấy lại GPS"!`
+                    });
+                }
                 flags.push('gps_denied');
             }
         }
@@ -687,7 +692,7 @@ exports.checkOut = async (req, res) => {
 
         // Kiểm tra GPS cuối ca
         let distanceM = null;
-        const hasLatLng = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '';
+        const hasLatLng = lat !== null && lat !== undefined && lng !== null && lng !== undefined && lat !== '' && lng !== '' && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
         if (branch.latitude !== null && branch.longitude !== null) {
             if (hasLatLng) {
                 distanceM = haversineMeters(lat, lng, branch.latitude, branch.longitude);
@@ -700,6 +705,11 @@ exports.checkOut = async (req, res) => {
                     flags.add('outside_gps');
                 }
             } else {
+                if (Number(branch.strict_geofence) === 1) {
+                    return res.status(400).json({
+                        error: `Chi nhánh ${branch.name} yêu cầu bật GPS để xác thực vị trí khi kết ca. Vui lòng bật Dịch vụ định vị trên điện thoại, cấp quyền Vị trí cho Safari/Chrome và bấm "Lấy lại GPS"!`
+                    });
+                }
                 flags.add('gps_denied');
             }
         }

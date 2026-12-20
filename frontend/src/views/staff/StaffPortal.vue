@@ -239,10 +239,38 @@
                 </h3>
                 <p class="text-xs text-gray-500 font-medium">Đếm thực tế tiền mặt trong két và số ly còn lại trên quầy</p>
               </div>
-              <span :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
+              <button
+                type="button"
+                @click="requestGps({ showErrorToast: true })"
+                :disabled="gpsState.loading"
+                :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60', gpsState.lat !== null ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']"
+              >
                 <MapPin class="w-3 h-3 shrink-0" />
                 <span>{{ gpsStatusText }}</span>
-              </span>
+              </button>
+            </div>
+
+            <div
+              v-if="gpsState.lat === null && (gpsState.error || inAppBrowser)"
+              class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5"
+            >
+              <div class="font-bold flex items-start gap-1.5">
+                <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>{{ gpsState.error || `Bạn đang mở trang bằng trình duyệt ${inAppBrowser} — dễ bị chặn GPS.` }}</span>
+              </div>
+              <p v-if="gpsState.hint || inAppBrowser" class="text-[11px] font-medium text-amber-800 leading-relaxed pl-5">
+                {{ gpsState.hint || `Hãy bấm nút chia sẻ / dấu ⋮ và chọn "Mở bằng Safari" (iPhone) hoặc "Mở bằng Chrome" (Android).` }}
+              </p>
+              <div class="pl-5 pt-0.5">
+                <button
+                  type="button"
+                  @click="requestGps({ showErrorToast: true })"
+                  :disabled="gpsState.loading"
+                  class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] disabled:opacity-50"
+                >
+                  {{ gpsState.loading ? 'Đang lấy GPS...' : 'Lấy lại GPS' }}
+                </button>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -353,10 +381,38 @@
                 </h2>
                 <p class="text-xs text-gray-500 font-medium">Điền đúng số tiền đầu két, ly 700ml/1000ml, check nguyên liệu &amp; chụp ảnh quán</p>
               </div>
-              <button type="button" @click="requestGps" :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1', gpsState.lat ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']">
+              <button
+                type="button"
+                @click="requestGps({ showErrorToast: true })"
+                :disabled="gpsState.loading"
+                :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60', gpsState.lat !== null ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']"
+              >
                 <MapPin class="w-3 h-3 shrink-0" />
                 <span>{{ gpsStatusText }}</span>
               </button>
+            </div>
+
+            <div
+              v-if="gpsState.lat === null && (gpsState.error || inAppBrowser)"
+              class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5"
+            >
+              <div class="font-bold flex items-start gap-1.5">
+                <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>{{ gpsState.error || `Bạn đang mở trang bằng trình duyệt ${inAppBrowser} — dễ bị chặn GPS.` }}</span>
+              </div>
+              <p v-if="gpsState.hint || inAppBrowser" class="text-[11px] font-medium text-amber-800 leading-relaxed pl-5">
+                {{ gpsState.hint || `Hãy bấm nút chia sẻ / dấu ⋮ và chọn "Mở bằng Safari" (iPhone) hoặc "Mở bằng Chrome" (Android).` }}
+              </p>
+              <div class="pl-5 pt-0.5">
+                <button
+                  type="button"
+                  @click="requestGps({ showErrorToast: true })"
+                  :disabled="gpsState.loading"
+                  class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] disabled:opacity-50"
+                >
+                  {{ gpsState.loading ? 'Đang lấy GPS...' : 'Lấy lại GPS' }}
+                </button>
+              </div>
             </div>
 
             <!-- Ca được phân hôm nay (nếu có) -->
@@ -997,6 +1053,7 @@ import {
 } from '../../utils/helpers'
 import { staffUser, clearStaffSession, staffFetch } from '../../utils/auth'
 import { setPosBranch } from '../../utils/branchStore'
+import { getCurrentPositionSmart, detectInAppBrowser } from '../../utils/geolocation'
 import LiveCameraCapture from '../../components/LiveCameraCapture.vue'
 
 const router = useRouter()
@@ -1026,27 +1083,62 @@ const employeeRoleLabel = computed(() => {
 })
 
 // GPS
-const gpsState = ref({ lat: null, lng: null, error: '' })
+const inAppBrowser = detectInAppBrowser()
+const gpsState = ref({
+  lat: null,
+  lng: null,
+  accuracy: null,
+  loading: false,
+  error: '',
+  hint: '',
+  code: ''
+})
+let gpsInFlightPromise = null
+
 const gpsStatusText = computed(() => {
-  if (gpsState.value.lat) return `GPS OK (${Number(gpsState.value.lat).toFixed(4)})`
+  if (gpsState.value.loading) return 'Đang lấy GPS...'
+  if (gpsState.value.lat !== null && gpsState.value.lng !== null) {
+    return gpsState.value.accuracy ? `GPS OK (±${gpsState.value.accuracy}m)` : 'GPS OK'
+  }
   if (gpsState.value.error) return 'Chưa có GPS (Bấm thử lại)'
-  return 'Đang lấy GPS...'
+  return 'Bấm để lấy GPS'
 })
 
-const requestGps = () => {
-  if (!navigator.geolocation) {
-    gpsState.value.error = 'Không hỗ trợ GPS'
-    return
-  }
-  navigator.geolocation.getCurrentPosition(
-    pos => {
-      gpsState.value = { lat: pos.coords.latitude, lng: pos.coords.longitude, error: '' }
-    },
-    err => {
-      gpsState.value.error = err.message
-    },
-    { enableHighAccuracy: true, timeout: 8000 }
-  )
+const requestGps = ({ showErrorToast = false } = {}) => {
+  if (gpsInFlightPromise) return gpsInFlightPromise
+  gpsState.value.loading = true
+  gpsInFlightPromise = getCurrentPositionSmart()
+    .then(result => {
+      if (result.ok) {
+        gpsState.value = {
+          lat: result.lat,
+          lng: result.lng,
+          accuracy: result.accuracy,
+          loading: false,
+          error: '',
+          hint: '',
+          code: ''
+        }
+        return true
+      }
+      gpsState.value = {
+        lat: null,
+        lng: null,
+        accuracy: null,
+        loading: false,
+        error: result.message || 'Không lấy được vị trí GPS',
+        hint: result.hint || '',
+        code: result.code || ''
+      }
+      if (showErrorToast) {
+        showToast(gpsState.value.error, 'warning', 4500)
+      }
+      return false
+    })
+    .finally(() => {
+      gpsInFlightPromise = null
+    })
+  return gpsInFlightPromise
 }
 
 // Tab 1: Attendance state
@@ -1167,6 +1259,19 @@ const submitCheckIn = async () => {
 
   isSubmitting.value = true
   try {
+    if (gpsState.value.lat === null || gpsState.value.lng === null) {
+      await requestGps({ showErrorToast: false })
+    }
+    const openBranch = todayData.value.branches.find(b => Number(b.id) === Number(openForm.value.branch_id))
+    const requiresStrictGps = openBranch && Number(openBranch.strict_geofence) === 1 && openBranch.latitude !== null && openBranch.longitude !== null
+    if (requiresStrictGps && (gpsState.value.lat === null || gpsState.value.lng === null)) {
+      showToast(
+        gpsState.value.error || `Chi nhánh ${openBranch.name} yêu cầu bật GPS để mở ca. Vui lòng cấp quyền Vị trí và bấm "Lấy lại GPS".`,
+        'warning',
+        5000
+      )
+      return
+    }
     const res = await staffFetch('/attendance/check-in', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1300,6 +1405,19 @@ const submitCheckOut = async (confirmDiscrepancy = false) => {
 
   isSubmitting.value = true
   try {
+    if (gpsState.value.lat === null || gpsState.value.lng === null) {
+      await requestGps({ showErrorToast: false })
+    }
+    const activeBranch = todayData.value.branches.find(b => Number(b.id) === Number(todayData.value.active_open_shift.branch_id))
+    const requiresStrictGps = activeBranch && Number(activeBranch.strict_geofence) === 1 && activeBranch.latitude !== null && activeBranch.longitude !== null
+    if (requiresStrictGps && (gpsState.value.lat === null || gpsState.value.lng === null)) {
+      showToast(
+        gpsState.value.error || `Chi nhánh ${activeBranch.name} yêu cầu bật GPS để kết ca. Vui lòng cấp quyền Vị trí và bấm "Lấy lại GPS".`,
+        'warning',
+        5000
+      )
+      return
+    }
     const res = await staffFetch(`/attendance/${todayData.value.active_open_shift.id}/check-out`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

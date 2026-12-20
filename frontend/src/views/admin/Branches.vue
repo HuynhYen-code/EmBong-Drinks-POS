@@ -476,6 +476,7 @@ import { MapPin, Banknote, Send, Save, ListChecks, X, KeyRound, Landmark, Clock 
 import { showToast, VIETQR_BANKS, getShiftTimeForBranch } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { loadBranches } from '../../utils/branchStore'
+import { getCurrentPositionSmart } from '../../utils/geolocation'
 
 const branchList = ref([])
 const shiftList = ref([])
@@ -561,20 +562,16 @@ const onBranchBankChange = () => {
   branchForm.value.bank_short_name = b ? b.shortName : ''
 }
 
-const fillCurrentLocation = () => {
-  if (!navigator.geolocation) {
-    showToast('Trình duyệt không hỗ trợ lấy GPS', 'error')
-    return
+const fillCurrentLocation = async () => {
+  showToast('Đang lấy tọa độ GPS...', 'info', 2500)
+  const result = await getCurrentPositionSmart()
+  if (result.ok) {
+    branchForm.value.latitude = Number(result.lat.toFixed(6))
+    branchForm.value.longitude = Number(result.lng.toFixed(6))
+    showToast(`Đã lấy tọa độ hiện tại (±${result.accuracy}m)!`)
+  } else {
+    showToast(result.message + (result.hint ? ` ${result.hint}` : ''), 'error', 5500)
   }
-  navigator.geolocation.getCurrentPosition(
-    pos => {
-      branchForm.value.latitude = Number(pos.coords.latitude.toFixed(6))
-      branchForm.value.longitude = Number(pos.coords.longitude.toFixed(6))
-      showToast('Đã lấy tọa độ hiện tại!')
-    },
-    err => showToast('Không thể lấy GPS: ' + err.message, 'error'),
-    { enableHighAccuracy: true, timeout: 8000 }
-  )
 }
 
 const saveBranch = async () => {
