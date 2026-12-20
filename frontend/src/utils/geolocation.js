@@ -29,6 +29,30 @@ function buildErrorHint(code, inAppName) {
   return 'Hãy kiểm tra đã bật Dịch vụ định vị (GPS) trên điện thoại và mở bằng Safari (iPhone) hoặc Chrome (Android).'
 }
 
+export async function queryGeolocationPermission() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.permissions || typeof navigator.permissions.query !== 'function') {
+      return 'unknown'
+    }
+    const status = await navigator.permissions.query({ name: 'geolocation' })
+    if (status && (status.state === 'granted' || status.state === 'prompt' || status.state === 'denied')) {
+      return status.state
+    }
+    return 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+
+export function getPermissionDeniedResult() {
+  return {
+    ok: false,
+    code: 'PERMISSION_DENIED',
+    message: 'Điện thoại hoặc trình duyệt đang chặn quyền Vị trí (GPS).',
+    hint: buildErrorHint('PERMISSION_DENIED', detectInAppBrowser())
+  }
+}
+
 export async function getCurrentPositionSmart({
   highAccuracyTimeout = 10000,
   lowAccuracyTimeout = 12000

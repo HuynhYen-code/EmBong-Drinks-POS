@@ -241,9 +241,8 @@
               </div>
               <button
                 type="button"
-                @click="requestGps({ showErrorToast: true })"
-                :disabled="gpsState.loading"
-                :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60', gpsState.lat !== null ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']"
+                @click="requestGps({ showErrorToast: true, forceFresh: true })"
+                :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1', gpsState.lat !== null ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']"
               >
                 <MapPin class="w-3 h-3 shrink-0" />
                 <span>{{ gpsStatusText }}</span>
@@ -251,7 +250,7 @@
             </div>
 
             <div
-              v-if="gpsState.lat === null && (gpsState.error || inAppBrowser)"
+              v-if="gpsState.lat === null && (gpsState.code === 'PERMISSION_DENIED' || inAppBrowser)"
               class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5"
             >
               <div class="font-bold flex items-start gap-1.5">
@@ -264,13 +263,25 @@
               <div class="pl-5 pt-0.5">
                 <button
                   type="button"
-                  @click="requestGps({ showErrorToast: true })"
-                  :disabled="gpsState.loading"
-                  class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] disabled:opacity-50"
+                  @click="requestGps({ showErrorToast: true, forceFresh: true })"
+                  class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]"
                 >
                   {{ gpsState.loading ? 'Đang lấy GPS...' : 'Lấy lại GPS' }}
                 </button>
               </div>
+            </div>
+            <div
+              v-else-if="gpsState.lat === null && gpsState.error && !inAppBrowser"
+              class="flex justify-end"
+            >
+              <button
+                type="button"
+                @click="requestGps({ showErrorToast: true, forceFresh: true })"
+                class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 font-bold text-xs inline-flex items-center gap-1.5"
+              >
+                <MapPin class="w-3.5 h-3.5 shrink-0" />
+                <span>{{ gpsState.loading ? 'Đang lấy GPS...' : 'Cho phép truy cập vị trí (GPS)' }}</span>
+              </button>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -383,9 +394,8 @@
               </div>
               <button
                 type="button"
-                @click="requestGps({ showErrorToast: true })"
-                :disabled="gpsState.loading"
-                :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-60', gpsState.lat !== null ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']"
+                @click="requestGps({ showErrorToast: true, forceFresh: true })"
+                :class="['px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1', gpsState.lat !== null ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700']"
               >
                 <MapPin class="w-3 h-3 shrink-0" />
                 <span>{{ gpsStatusText }}</span>
@@ -393,7 +403,7 @@
             </div>
 
             <div
-              v-if="gpsState.lat === null && (gpsState.error || inAppBrowser)"
+              v-if="gpsState.lat === null && (gpsState.code === 'PERMISSION_DENIED' || inAppBrowser)"
               class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5"
             >
               <div class="font-bold flex items-start gap-1.5">
@@ -406,13 +416,25 @@
               <div class="pl-5 pt-0.5">
                 <button
                   type="button"
-                  @click="requestGps({ showErrorToast: true })"
-                  :disabled="gpsState.loading"
-                  class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] disabled:opacity-50"
+                  @click="requestGps({ showErrorToast: true, forceFresh: true })"
+                  class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]"
                 >
                   {{ gpsState.loading ? 'Đang lấy GPS...' : 'Lấy lại GPS' }}
                 </button>
               </div>
+            </div>
+            <div
+              v-else-if="gpsState.lat === null && gpsState.error && !inAppBrowser"
+              class="flex justify-end"
+            >
+              <button
+                type="button"
+                @click="requestGps({ showErrorToast: true, forceFresh: true })"
+                class="px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 font-bold text-xs inline-flex items-center gap-1.5"
+              >
+                <MapPin class="w-3.5 h-3.5 shrink-0" />
+                <span>{{ gpsState.loading ? 'Đang lấy GPS...' : 'Cho phép truy cập vị trí (GPS)' }}</span>
+              </button>
             </div>
 
             <!-- Ca được phân hôm nay (nếu có) -->
@@ -1053,7 +1075,7 @@ import {
 } from '../../utils/helpers'
 import { staffUser, clearStaffSession, staffFetch } from '../../utils/auth'
 import { setPosBranch } from '../../utils/branchStore'
-import { getCurrentPositionSmart, detectInAppBrowser } from '../../utils/geolocation'
+import { getCurrentPositionSmart, detectInAppBrowser, queryGeolocationPermission, getPermissionDeniedResult } from '../../utils/geolocation'
 import LiveCameraCapture from '../../components/LiveCameraCapture.vue'
 
 const router = useRouter()
@@ -1094,6 +1116,7 @@ const gpsState = ref({
   code: ''
 })
 let gpsInFlightPromise = null
+let gpsRequestSeq = 0
 
 const gpsStatusText = computed(() => {
   if (gpsState.value.loading) return 'Đang lấy GPS...'
@@ -1104,11 +1127,14 @@ const gpsStatusText = computed(() => {
   return 'Bấm để lấy GPS'
 })
 
-const requestGps = ({ showErrorToast = false } = {}) => {
-  if (gpsInFlightPromise) return gpsInFlightPromise
+const requestGps = ({ showErrorToast = false, forceFresh = false } = {}) => {
+  if (gpsInFlightPromise && !forceFresh) return gpsInFlightPromise
+  const reqId = ++gpsRequestSeq
   gpsState.value.loading = true
-  gpsInFlightPromise = getCurrentPositionSmart()
+  // Gọi getCurrentPositionSmart đồng bộ ngay trong handler để giữ user-gesture cho popup gốc của trình duyệt
+  const promise = getCurrentPositionSmart()
     .then(result => {
+      if (reqId !== gpsRequestSeq) return result.ok
       if (result.ok) {
         gpsState.value = {
           lat: result.lat,
@@ -1136,9 +1162,30 @@ const requestGps = ({ showErrorToast = false } = {}) => {
       return false
     })
     .finally(() => {
-      gpsInFlightPromise = null
+      if (reqId === gpsRequestSeq) {
+        gpsInFlightPromise = null
+      }
     })
-  return gpsInFlightPromise
+  gpsInFlightPromise = promise
+  return promise
+}
+
+const initGpsOnMount = async () => {
+  const perm = await queryGeolocationPermission()
+  if (perm === 'denied') {
+    const denied = getPermissionDeniedResult()
+    gpsState.value = {
+      lat: null,
+      lng: null,
+      accuracy: null,
+      loading: false,
+      error: denied.message,
+      hint: denied.hint,
+      code: denied.code
+    }
+    return
+  }
+  await requestGps({ showErrorToast: false })
 }
 
 // Tab 1: Attendance state
@@ -1648,7 +1695,7 @@ const logout = () => {
 }
 
 onMounted(() => {
-  requestGps()
+  initGpsOnMount()
   loadTodayAttendance()
 })
 </script>
