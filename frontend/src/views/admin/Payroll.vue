@@ -432,7 +432,7 @@
               </div>
               <label v-if="!(activePayslip.covered_by_payment && !activePayslip.exact_paid)" class="flex items-center gap-2 font-semibold text-gray-700 cursor-pointer">
                 <input type="checkbox" v-model="payOpts.log_expense" />
-                <span>Tự động ghi khoản chi "Lương / Phụ cấp" vào sổ két chi nhánh</span>
+                <span>Ghi chi rút tiền mặt từ két quán (chỉ tích nếu lấy tiền mặt từ két; trả chuyển khoản không cần tích)</span>
                 <select v-if="payOpts.log_expense" v-model="payOpts.expense_branch_id" class="px-2 py-0.5 bg-white border border-gray-200 rounded-lg font-bold">
                   <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.code }}</option>
                 </select>

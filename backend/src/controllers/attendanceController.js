@@ -773,9 +773,9 @@ exports.checkOut = async (req, res) => {
             db.query(`
                 SELECT COALESCE(SUM(amount), 0) as total_exp
                 FROM expenses
-                WHERE branch_id = ?
-                  AND (attendance_id = ? OR (attendance_id IS NULL AND created_at >= ? AND created_at <= ?))
-            `, [shift.branch_id, shift.id, shift.checkin_at_str, nowStr]),
+                WHERE attendance_id = ?
+                  AND COALESCE(category, '') <> 'Lương / Phụ cấp'
+            `, [shift.id]),
             db.query(`
                 SELECT COALESCE(SUM(restocked_small), 0) as sum_small,
                        COALESCE(SUM(restocked_large), 0) as sum_large
