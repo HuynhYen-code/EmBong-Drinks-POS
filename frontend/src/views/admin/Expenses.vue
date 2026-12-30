@@ -104,7 +104,15 @@
             <div class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1.5">− 3. Chi Rút Két</div>
             <div class="text-xl sm:text-2xl font-black text-amber-600">{{ formatPrice(cashData.total_expenses) }}</div>
           </div>
-          <p class="text-[11px] text-amber-700/70 mt-2 font-medium">{{ cashData.expenses.length }} phiếu chi trong ngày</p>
+          <p class="text-[11px] text-amber-700/70 mt-2 font-medium">
+            {{ cashData.expenses.filter(x => x.funding_source !== 'external').length }} phiếu rút két
+            <template v-if="(cashData.owner_draw_total || 0) > 0">
+              · Nộp chủ: {{ formatPrice(cashData.owner_draw_total) }}
+            </template>
+            <template v-if="(cashData.external_expenses_total || 0) > 0">
+              · Chủ chi ngoài: {{ formatPrice(cashData.external_expenses_total) }}
+            </template>
+          </p>
         </div>
 
         <!-- 4. Tiền kết ca dự tính -->
@@ -242,15 +250,52 @@
             <label class="block text-xs font-bold text-gray-600 mb-1">Danh mục chi *</label>
             <select
               v-model="expenseForm.category"
+              @change="onCategoryChange"
               class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm text-gray-700 focus:border-brand-500 outline-none"
             >
-              <option value="Mua nguyên liệu ngoài">Mua nguyên liệu ngoài (Đá, chanh, sữa...)</option>
+              <option value="Nộp tiền về chủ quán">Nộp tiền về chủ quán / Rút cất két (Không trừ lãi)</option>
+              <option value="Mua nguyên liệu ngoài">Mua nguyên liệu ngoài (Đá, túi, sữa, tắc đột xuất...)</option>
               <option value="Mặt bằng / Điện nước">Mặt bằng / Điện nước</option>
               <option value="Marketing / In ấn">Marketing / In ấn quảng cáo</option>
-              <option value="Vật dụng & Sửa chữa">Vật dụng & Sửa chữa quán</option>
-              <option value="Lương / Phụ cấp">Lương / Phụ cấp nhân viên</option>
+              <option value="Vật dụng & Sửa chữa">Vật dụng &amp; Sửa chữa quán</option>
+              <option value="Hao hụt / Hủy nguyên liệu">Hao hụt / Hủy nguyên liệu (Đồ hư bỏ)</option>
+              <option value="Nhập nguyên liệu sỉ (đã tính BOM)">Nhập nguyên liệu sỉ đã tính BOM (Không trừ lãi 2 lần)</option>
+              <option value="Lương / Phụ cấp">Lương / Phụ cấp (Trả tiền mặt từ két)</option>
               <option value="Chi phí khác">Chi phí khác</option>
             </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Nguồn tiền chi *</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                @click="expenseForm.funding_source = 'cash_drawer'"
+                :class="[
+                  'px-3 py-2 rounded-xl text-xs font-bold border transition',
+                  expenseForm.funding_source === 'cash_drawer'
+                    ? 'bg-amber-50 border-amber-400 text-amber-800 shadow-2xs'
+                    : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                ]"
+              >
+                Rút từ két quán
+              </button>
+              <button
+                type="button"
+                @click="expenseForm.funding_source = 'external'"
+                :class="[
+                  'px-3 py-2 rounded-xl text-xs font-bold border transition',
+                  expenseForm.funding_source === 'external'
+                    ? 'bg-indigo-50 border-indigo-400 text-indigo-800 shadow-2xs'
+                    : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                ]"
+              >
+                Chủ chi ngoài / CK
+              </button>
+            </div>
+            <p class="text-[11px] text-gray-400 font-medium mt-1">
+              "Chủ chi ngoài" không làm âm két tiền mặt ở quán, vẫn trừ đúng vào Lãi Ròng tháng.
+            </p>
           </div>
 
           <div>
@@ -316,9 +361,25 @@
             class="p-3.5 rounded-2xl bg-gray-50/80 border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white transition"
           >
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
                 <span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-extrabold text-[11px]">
                   {{ item.category }}
+                </span>
+                <span
+                  :class="[
+                    'px-2 py-0.5 rounded-md font-bold text-[10px]',
+                    item.funding_source === 'external'
+                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80'
+                      : 'bg-amber-50 text-amber-700 border border-amber-200/80'
+                  ]"
+                >
+                  {{ item.funding_source === 'external' ? 'Chủ chi ngoài' : 'Từ két' }}
+                </span>
+                <span
+                  v-if="isNonOperatingCategory(item.category)"
+                  class="px-2 py-0.5 rounded-md bg-gray-200/80 text-gray-600 font-bold text-[10px]"
+                >
+                  Không trừ lãi
                 </span>
                 <span class="text-xs text-gray-400 font-medium">{{ item.time }}</span>
               </div>
@@ -471,6 +532,8 @@ const cashData = ref({
   total_revenue: 0,
   total_orders: 0,
   total_expenses: 0,
+  external_expenses_total: 0,
+  owner_draw_total: 0,
   expected_ending_cash: 0,
   actual_ending_cash: null,
   difference: null,
@@ -493,8 +556,26 @@ const editingExpenseId = ref(null)
 const expenseForm = ref({
   category: 'Mua nguyên liệu ngoài',
   amount: null,
-  description: ''
+  description: '',
+  funding_source: 'cash_drawer'
 })
+
+const NON_OPERATING_CATEGORIES = [
+  'Nộp tiền về chủ quán',
+  'Nhập nguyên liệu sỉ (đã tính BOM)',
+  'Lương / Phụ cấp'
+]
+const isNonOperatingCategory = (cat) => NON_OPERATING_CATEGORIES.includes(String(cat || '').trim())
+
+const onCategoryChange = () => {
+  if (editingExpenseId.value) return
+  const cat = expenseForm.value.category
+  if (cat === 'Nộp tiền về chủ quán' || cat === 'Lương / Phụ cấp') {
+    expenseForm.value.funding_source = 'cash_drawer'
+  } else if (cat === 'Hao hụt / Hủy nguyên liệu') {
+    expenseForm.value.funding_source = 'external'
+  }
+}
 const isSubmittingExpense = ref(false)
 const isSavingInitial = ref(false)
 const isSavingBank = ref(false)
@@ -650,13 +731,14 @@ const startEditExpense = (item) => {
   expenseForm.value = {
     category: item.category,
     amount: Number(item.amount),
-    description: item.description || ''
+    description: item.description || '',
+    funding_source: item.funding_source || 'cash_drawer'
   }
 }
 
 const cancelEditExpense = () => {
   editingExpenseId.value = null
-  expenseForm.value = { category: 'Mua nguyên liệu ngoài', amount: null, description: '' }
+  expenseForm.value = { category: 'Mua nguyên liệu ngoài', amount: null, description: '', funding_source: 'cash_drawer' }
 }
 
 const submitExpense = async () => {
@@ -676,7 +758,8 @@ const submitExpense = async () => {
         date: selectedDate.value,
         category: expenseForm.value.category,
         amount: expenseForm.value.amount,
-        description: expenseForm.value.description
+        description: expenseForm.value.description,
+        funding_source: expenseForm.value.funding_source
       })
     })
     if (res.ok) {

@@ -4,6 +4,12 @@ const { getCache, setCache } = require('../utils/cache');
 const { STYLES, buildXlsxWorkbook } = require('../utils/excelBuilder');
 const { summarizePaidPayments } = require('../utils/payrollHelper');
 const {
+    SALARY_CATEGORY,
+    OWNER_DRAW_CATEGORY,
+    BOM_RESTOCK_CATEGORY,
+    isOperatingExpenseCategory
+} = require('../utils/expenseCategories');
+const {
     getVietnamDateStr,
     getVietnamMonthStr,
     getVietnamDateTimeDisplay,
@@ -388,10 +394,21 @@ exports.getStats = async (req, res) => {
 
             db.query(`
                 SELECT COALESCE(SUM(amount), 0) as total_expenses,
-                       COALESCE(SUM(CASE WHEN COALESCE(category, '') <> 'Lương / Phụ cấp' THEN amount ELSE 0 END), 0) as non_salary_expenses
+                       COALESCE(SUM(CASE WHEN COALESCE(category, '') NOT IN (?, ?, ?) THEN amount ELSE 0 END), 0) as non_salary_expenses,
+                       COALESCE(SUM(CASE WHEN COALESCE(category, '') = ? THEN amount ELSE 0 END), 0) as owner_cash_collected,
+                       COALESCE(SUM(CASE WHEN COALESCE(category, '') = ? THEN amount ELSE 0 END), 0) as bom_restock_expenses
                 FROM expenses
                 WHERE date >= ? AND date <= ? ${branchSqlRaw}
-            `, [monthRange.startDate, monthRange.endDate, ...branchParam]),
+            `, [
+                SALARY_CATEGORY,
+                OWNER_DRAW_CATEGORY,
+                BOM_RESTOCK_CATEGORY,
+                OWNER_DRAW_CATEGORY,
+                BOM_RESTOCK_CATEGORY,
+                monthRange.startDate,
+                monthRange.endDate,
+                ...branchParam
+            ]),
 
             db.query(`
                 SELECT 
@@ -595,6 +612,8 @@ exports.getStats = async (req, res) => {
         const monthProfit = parseFloat(monthStats[0].month_profit) || 0;
         const monthExpensesTotal = parseFloat(monthExpensesData[0].total_expenses) || 0;
         const monthNonSalaryExpenses = parseFloat(monthExpensesData[0].non_salary_expenses ?? monthExpensesData[0].total_expenses) || 0;
+        const monthOwnerCashCollected = parseFloat(monthExpensesData[0].owner_cash_collected) || 0;
+        const monthBomRestockExpenses = parseFloat(monthExpensesData[0].bom_restock_expenses) || 0;
         const monthSalarySummary = summarizePaidPayments(monthSalaryRows || []);
         const weekSalarySummary = summarizePaidPayments(weekSalaryRows || []);
         const monthPaidSalary = monthSalarySummary.total_paid;
@@ -626,6 +645,8 @@ exports.getStats = async (req, res) => {
                 profit: monthProfit,
                 expenses: monthExpensesTotal,
                 non_salary_expenses: monthNonSalaryExpenses,
+                owner_cash_collected: monthOwnerCashCollected,
+                bom_restock_expenses: monthBomRestockExpenses,
                 paid_salary: monthPaidSalary,
                 paid_salary_count: monthPaidSalaryCount,
                 net_profit: monthNetProfit,
@@ -803,7 +824,9 @@ exports.exportMonthlyExcel = async (req, res) => {
 
             db.query(`
                 SELECT e.id, e.branch_id, b.code as branch_code, DATE_FORMAT(e.date, '%Y-%m-%d') as date_str,
-                       e.category, e.amount, e.description, DATE_FORMAT(e.created_at, '%H:%i:%s') as time_str
+                       e.category, e.amount, e.description,
+                       COALESCE(e.funding_source, 'cash_drawer') as funding_source,
+                       DATE_FORMAT(e.created_at, '%H:%i:%s') as time_str
                 FROM expenses e
                 LEFT JOIN branches b ON e.branch_id = b.id
                 WHERE e.date >= ? AND e.date <= ? ${branchId ? 'AND e.branch_id = ?' : ''}
@@ -874,7 +897,9 @@ exports.exportMonthlyExcel = async (req, res) => {
                     db.query(
                         `SELECT COALESCE(SUM(amount), 0) as e
                          FROM expenses
-                         WHERE branch_id = ? AND date >= ? AND date < ?`,
+                         WHERE branch_id = ?
+                           AND COALESCE(funding_source, 'cash_drawer') = 'cash_drawer'
+                           AND date >= ? AND date < ?`,
                         [bid, flowStart, range.startDate]
                     )
                 ]);
@@ -969,11 +994,19 @@ exports.exportMonthlyExcel = async (req, res) => {
         const expensesByDate = {};
         const expensesByCat = {};
         let totalExpensesMonth = 0;
+        let operatingExpensesMonth = 0;
+        let ownerCashCollectedMonth = 0;
         for (const ex of expenses) {
             if (!expensesByDate[ex.date_str]) expensesByDate[ex.date_str] = [];
             expensesByDate[ex.date_str].push(ex);
             const amt = parseFloat(ex.amount) || 0;
             totalExpensesMonth += amt;
+            if (isOperatingExpenseCategory(ex.category)) {
+                operatingExpensesMonth += amt;
+            }
+            if (String(ex.category || '').trim() === OWNER_DRAW_CATEGORY) {
+                ownerCashCollectedMonth += amt;
+            }
             expensesByCat[ex.category] = (expensesByCat[ex.category] || 0) + amt;
 
             const bid = ex.branch_id || 1;
@@ -987,7 +1020,7 @@ exports.exportMonthlyExcel = async (req, res) => {
         }
 
         const grossProfitMonth = totalRevenueMonth - totalCogsMonth;
-        const netOperatingProfitMonth = grossProfitMonth - totalExpensesMonth;
+        const netOperatingProfitMonth = grossProfitMonth - operatingExpensesMonth;
         const avgOrderValue = totalOrdersMonth > 0 ? Math.round(totalRevenueMonth / totalOrdersMonth) : 0;
         const foodCostRatio = totalRevenueMonth > 0 ? (totalCogsMonth / totalRevenueMonth) : 0;
         const exportTimestamp = getVietnamDateTimeDisplay();
@@ -1038,12 +1071,22 @@ exports.exportMonthlyExcel = async (req, res) => {
             });
         }
 
+        if (ownerCashCollectedMonth > 0) {
+            sheet1Rows.push({
+                cells: [
+                    { v: 'Tiền mặt đã nộp về chủ quán (Không trừ vào lợi nhuận)', s: STYLES.TEXT },
+                    { v: ownerCashCollectedMonth, s: STYLES.CURRENCY },
+                    { v: 'Chuyển quỹ nội bộ từ két về chủ', s: STYLES.TEXT }
+                ]
+            });
+        }
+
         sheet1Rows.push({
             height: 24,
             cells: [
-                { v: 'LỢI NHUẬN SAU CHI PHÍ RÚT KÉT (LỢI NHUẬN GỘP - CHI KÉT)', s: STYLES.TOTAL_LABEL },
+                { v: 'LỢI NHUẬN SAU CHI PHÍ VẬN HÀNH (CHƯA TRỪ LƯƠNG)', s: STYLES.TOTAL_LABEL },
                 { v: netOperatingProfitMonth, s: STYLES.TOTAL_CURRENCY },
-                { v: 'Lợi nhuận ước tính còn lại trong tháng', s: STYLES.TOTAL_LABEL }
+                { v: 'Đã loại trừ tiền nộp về chủ, nhập sỉ BOM và dòng lương trong sổ chi', s: STYLES.TOTAL_LABEL }
             ]
         });
 
@@ -1140,7 +1183,7 @@ exports.exportMonthlyExcel = async (req, res) => {
                 const cRow = cashByBranchDate[`${bid}__${dStr}`] || null;
                 const bCash = dayOrders.filter(o => (o.branch_id || 1) === bid && o.payment_method !== 'transfer')
                     .reduce((s, o) => s + (parseFloat(o.total_amount) || 0), 0);
-                const bExp = dayExps.filter(e => (e.branch_id || 1) === bid)
+                const bExp = dayExps.filter(e => (e.branch_id || 1) === bid && (e.funding_source || 'cash_drawer') !== 'external')
                     .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
                 let bInit = 0;

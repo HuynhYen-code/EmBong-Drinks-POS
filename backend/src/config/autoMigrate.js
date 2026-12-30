@@ -333,6 +333,7 @@ async function autoMigrate() {
                         category VARCHAR(100) NOT NULL,
                         amount DECIMAL(12, 2) NOT NULL,
                         description VARCHAR(255),
+                        funding_source VARCHAR(20) NOT NULL DEFAULT 'cash_drawer',
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                         INDEX idx_expenses_date (date),
                         INDEX idx_expenses_branch_date (branch_id, date)
@@ -342,6 +343,7 @@ async function autoMigrate() {
                 await ensureCol('expenses', 'branch_id', 'INT NOT NULL DEFAULT 1');
                 await ensureCol('expenses', 'employee_id', 'INT DEFAULT NULL');
                 await ensureCol('expenses', 'attendance_id', 'INT DEFAULT NULL');
+                await ensureCol('expenses', 'funding_source', "VARCHAR(20) NOT NULL DEFAULT 'cash_drawer'");
                 await ensureIdx('expenses', 'idx_expenses_date', 'date');
                 await ensureIdx('expenses', 'idx_expenses_branch_date', 'branch_id, date');
             }

@@ -143,8 +143,9 @@
 
             <div v-if="showExpenseForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
               <select v-model="expForm.category" class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold">
+                <option value="Nộp tiền về chủ quán">Nộp tiền về chủ quán (Đưa Yến / My cất)</option>
                 <option value="Mua nguyên liệu ngoài">Mua nguyên liệu ngoài</option>
-                <option value="Vật dụng & Sửa chữa">Vật dụng & Sửa chữa</option>
+                <option value="Vật dụng & Sửa chữa">Vật dụng &amp; Sửa chữa</option>
                 <option value="Chi phí khác">Chi phí khác</option>
               </select>
               <input v-model.number="expForm.amount" type="number" placeholder="Số tiền (VNĐ)..." class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold" />

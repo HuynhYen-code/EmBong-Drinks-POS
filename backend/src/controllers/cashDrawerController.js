@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { getVietnamDateStr } = require('../utils/dateHelper');
+const { OWNER_DRAW_CATEGORY } = require('../utils/expenseCategories');
 
 const ROLLOVER_CUTOFF_DATE = '2026-11-06';
 
@@ -72,7 +73,9 @@ async function resolveInitialCashForDate(dateStr, branchId = 1) {
             db.query(
                 `SELECT COALESCE(SUM(amount), 0) as total_exp
                  FROM expenses
-                 WHERE branch_id = ? AND date >= ? AND date < ?`,
+                 WHERE branch_id = ?
+                   AND COALESCE(funding_source, 'cash_drawer') = 'cash_drawer'
+                   AND date >= ? AND date < ?`,
                 [branchId, flowStartDate, dateStr]
             )
         ]);
@@ -103,7 +106,9 @@ async function computeBranchCashSummary(dateStr, branchId) {
         `, [branchId, dateStr, dateStr]),
         db.query(
             `SELECT e.id, e.branch_id, b.code as branch_code, DATE_FORMAT(e.date, "%Y-%m-%d") as date,
-                    e.category, e.amount, e.description, DATE_FORMAT(e.created_at, "%H:%i:%s") as time,
+                    e.category, e.amount, e.description,
+                    COALESCE(e.funding_source, 'cash_drawer') as funding_source,
+                    DATE_FORMAT(e.created_at, "%H:%i:%s") as time,
                     emp.full_name as employee_name
              FROM expenses e
              LEFT JOIN branches b ON e.branch_id = b.id
@@ -138,7 +143,15 @@ async function computeBranchCashSummary(dateStr, branchId) {
     const transferRevenue = parseFloat(orderStats[0].transfer_revenue) || 0;
     const totalRevenue = parseFloat(orderStats[0].total_revenue) || 0;
     const totalOrders = parseInt(orderStats[0].total_orders) || 0;
-    const totalExpenses = expenses.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+    const totalExpenses = expenses
+        .filter(item => (item.funding_source || 'cash_drawer') !== 'external')
+        .reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+    const externalExpensesTotal = expenses
+        .filter(item => item.funding_source === 'external')
+        .reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+    const ownerDrawTotal = expenses
+        .filter(item => String(item.category || '').trim() === OWNER_DRAW_CATEGORY)
+        .reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
     const expectedEndingCash = initialCash + cashRevenue - totalExpenses;
     const difference = actualEndingCash !== null ? (actualEndingCash - expectedEndingCash) : null;
 
@@ -153,6 +166,8 @@ async function computeBranchCashSummary(dateStr, branchId) {
         total_revenue: totalRevenue,
         total_orders: totalOrders,
         total_expenses: totalExpenses,
+        external_expenses_total: externalExpensesTotal,
+        owner_draw_total: ownerDrawTotal,
         expected_ending_cash: expectedEndingCash,
         actual_ending_cash: actualEndingCash,
         difference,
@@ -192,6 +207,8 @@ exports.getSummary = async (req, res) => {
                 total_revenue: sum('total_revenue'),
                 total_orders: sum('total_orders'),
                 total_expenses: sum('total_expenses'),
+                external_expenses_total: sum('external_expenses_total'),
+                owner_draw_total: sum('owner_draw_total'),
                 expected_ending_cash: sum('expected_ending_cash'),
                 actual_ending_cash: null,
                 difference: null,

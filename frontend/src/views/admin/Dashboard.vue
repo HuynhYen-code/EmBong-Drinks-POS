@@ -221,6 +221,9 @@
             <div :class="['text-base sm:text-xl font-black break-words', (monthStats.net_profit ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-600']">
               {{ formatPrice(monthStats.net_profit ?? ((monthStats.profit || 0) - (monthStats.expenses || 0))) }}
             </div>
+            <div v-if="(monthStats.owner_cash_collected || 0) > 0" class="text-[11px] text-gray-500 font-medium">
+              Đã thu TM về chủ: {{ formatPrice(monthStats.owner_cash_collected) }}
+            </div>
             <button
               @click="exportMonthlyReport"
               :disabled="isExporting"
@@ -602,7 +605,7 @@ const weekSalary = ref({ week_start: '', week_end: '', paid_salary: 0, payment_c
 const todayStats = ref({ revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, cups: 0 })
 const monthStats = ref({
   revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0,
-  expenses: 0, non_salary_expenses: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
+  expenses: 0, non_salary_expenses: 0, owner_cash_collected: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
   cups: 0, total_orders: 0
 })
 const dateItemsBreakdown = ref([])
@@ -652,7 +655,7 @@ const fetchData = async () => {
       weekSalary.value = data.week_salary || { week_start: '', week_end: '', paid_salary: 0, payment_count: 0 }
       monthStats.value = data.this_month || {
         revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0,
-        expenses: 0, non_salary_expenses: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
+        expenses: 0, non_salary_expenses: 0, owner_cash_collected: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
         cups: 0, total_orders: 0
       }
       dateItemsBreakdown.value = data.date_items_breakdown || []

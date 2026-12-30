@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { getVietnamDateStr } = require('../utils/dateHelper');
+const { normalizeFundingSource } = require('../utils/expenseCategories');
 
 // Lấy danh sách các khoản chi (theo ngày / tháng / chi nhánh)
 exports.getAll = async (req, res) => {
@@ -10,6 +11,7 @@ exports.getAll = async (req, res) => {
                    e.employee_id, emp.full_name as employee_name, e.attendance_id,
                    DATE_FORMAT(e.date, "%Y-%m-%d") as date,
                    e.category, e.amount, e.description,
+                   COALESCE(e.funding_source, 'cash_drawer') as funding_source,
                    DATE_FORMAT(e.created_at, "%H:%i:%s") as time
             FROM expenses e
             LEFT JOIN branches b ON e.branch_id = b.id
@@ -41,7 +43,7 @@ exports.getAll = async (req, res) => {
 
 // Tạo khoản chi mới lấy từ két
 exports.create = async (req, res) => {
-    const { date, category, amount, description, branch_id, employee_id, attendance_id } = req.body;
+    const { date, category, amount, description, branch_id, employee_id, attendance_id, funding_source } = req.body;
 
     if (!category || !amount || parseFloat(amount) <= 0) {
         return res.status(400).json({ error: 'Danh mục và số tiền lớn hơn 0 là bắt buộc' });
@@ -52,10 +54,11 @@ exports.create = async (req, res) => {
 
     const validBranchId = Math.max(1, parseInt(branch_id, 10) || 1);
     const expenseDate = date || getVietnamDateStr();
+    const cleanFundingSource = normalizeFundingSource(funding_source);
 
     try {
         const [result] = await db.query(
-            'INSERT INTO expenses (branch_id, employee_id, attendance_id, date, category, amount, description) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO expenses (branch_id, employee_id, attendance_id, date, category, amount, description, funding_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 validBranchId,
                 employee_id ? parseInt(employee_id, 10) : null,
@@ -63,7 +66,8 @@ exports.create = async (req, res) => {
                 expenseDate,
                 category,
                 parseFloat(amount),
-                description || ''
+                description || '',
+                cleanFundingSource
             ]
         );
 
@@ -74,6 +78,7 @@ exports.create = async (req, res) => {
             category,
             amount: parseFloat(amount),
             description: description || '',
+            funding_source: cleanFundingSource,
             message: 'Đã thêm khoản chi thành công'
         });
     } catch (err) {
@@ -84,7 +89,7 @@ exports.create = async (req, res) => {
 // Sửa khoản chi
 exports.update = async (req, res) => {
     const { id } = req.params;
-    const { category, amount, description, date, branch_id } = req.body;
+    const { category, amount, description, date, branch_id, funding_source } = req.body;
 
     if (!category || !amount || parseFloat(amount) <= 0) {
         return res.status(400).json({ error: 'Danh mục và số tiền hợp lệ là bắt buộc' });
@@ -101,6 +106,10 @@ exports.update = async (req, res) => {
         if (branch_id && branch_id !== 'all') {
             sets.push('branch_id = ?');
             params.push(Math.max(1, parseInt(branch_id, 10) || 1));
+        }
+        if (funding_source !== undefined && funding_source !== null && funding_source !== '') {
+            sets.push('funding_source = ?');
+            params.push(normalizeFundingSource(funding_source));
         }
 
         params.push(id);
