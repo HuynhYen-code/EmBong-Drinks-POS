@@ -313,19 +313,33 @@
 
             <!-- Checklist nguyên liệu cuối ca -->
             <div class="space-y-2">
-              <div class="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-                <Package class="w-3.5 h-3.5 text-gray-500" />
-                <span>Kiểm Tra Tình Trạng Nguyên Liệu Cuối Ca</span>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
+                  <Package class="w-3.5 h-3.5 text-gray-500" />
+                  <span>Kiểm Tra Tình Trạng Nguyên Liệu Cuối Ca</span>
+                </div>
+                <span :class="[
+                  'px-2 py-0.5 rounded-full text-[11px] font-bold',
+                  closeChecklistProgress.uncheckedItems.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'
+                ]">
+                  Đã kiểm {{ closeChecklistProgress.checked }}/{{ closeChecklistProgress.total }}
+                </span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-[11px] font-semibold text-blue-900 leading-relaxed">
+                Quy ước: Chỉ chọn <strong>Đủ (+ dự trù)</strong> khi ngoài phần đang mở bán vẫn còn đồ dự trù. Nếu chỉ còn hộp/chai đang dùng dở (hết dự trù) → chọn <strong>Hết dự trù / Sắp hết</strong>.
               </div>
               <div class="space-y-2">
                 <div
                   v-for="(chk, idx) in closeForm.checklist"
                   :key="'c-' + idx"
-                  class="p-2.5 rounded-2xl bg-gray-50 border border-gray-200/80 space-y-2"
+                  :class="[
+                    'p-2.5 rounded-2xl border space-y-2 transition',
+                    !chk.status ? 'bg-amber-50/35 border-amber-300' : 'bg-gray-50 border-gray-200/80'
+                  ]"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="font-bold text-xs sm:text-sm text-gray-800">{{ chk.name }}</span>
-                    <div class="flex gap-1">
+                    <div class="flex flex-wrap gap-1">
                       <button
                         v-for="opt in checklistOptions"
                         :key="opt.id"
@@ -341,10 +355,10 @@
                     </div>
                   </div>
                   <input
-                    v-if="chk.status !== 'ok'"
+                    v-if="chk.status && chk.status !== 'ok'"
                     v-model="chk.note"
                     type="text"
-                    placeholder="Ghi chú cụ thể (VD: Còn 1 bịch, cần mua thêm sáng mai)..."
+                    :placeholder="chk.status === 'low' ? 'Còn khoảng bao nhiêu? (VD: còn 1/3 hộp đang dùng, 0 hộp dự trù)...' : 'Ghi chú cụ thể (VD: Đã hết / bị hư cần đổi)...'"
                     class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-semibold outline-none"
                   />
                 </div>
@@ -500,19 +514,33 @@
 
             <!-- Checklist nguyên liệu đầu ca -->
             <div class="space-y-2">
-              <div class="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-                <Package class="w-3.5 h-3.5 text-gray-500" />
-                <span>Kiểm Tra Nguyên Liệu &amp; Quầy Đầu Ca</span>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
+                  <Package class="w-3.5 h-3.5 text-gray-500" />
+                  <span>Kiểm Tra Nguyên Liệu &amp; Quầy Đầu Ca</span>
+                </div>
+                <span :class="[
+                  'px-2 py-0.5 rounded-full text-[11px] font-bold',
+                  openChecklistProgress.uncheckedItems.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'
+                ]">
+                  Đã kiểm {{ openChecklistProgress.checked }}/{{ openChecklistProgress.total }}
+                </span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-[11px] font-semibold text-blue-900 leading-relaxed">
+                Quy ước: Chỉ chọn <strong>Đủ (+ dự trù)</strong> khi ngoài phần đang mở bán vẫn còn đồ dự trù. Nếu chỉ còn hộp/chai đang dùng dở (hết dự trù) → chọn <strong>Hết dự trù / Sắp hết</strong>.
               </div>
               <div class="space-y-2">
                 <div
                   v-for="(chk, idx) in openForm.checklist"
                   :key="'o-' + idx"
-                  class="p-2.5 rounded-2xl bg-gray-50 border border-gray-200/80 space-y-2"
+                  :class="[
+                    'p-2.5 rounded-2xl border space-y-2 transition',
+                    !chk.status ? 'bg-amber-50/35 border-amber-300' : 'bg-gray-50 border-gray-200/80'
+                  ]"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="font-bold text-xs sm:text-sm text-gray-800">{{ chk.name }}</span>
-                    <div class="flex gap-1">
+                    <div class="flex flex-wrap gap-1">
                       <button
                         v-for="opt in checklistOptions"
                         :key="opt.id"
@@ -528,10 +556,10 @@
                     </div>
                   </div>
                   <input
-                    v-if="chk.status !== 'ok'"
+                    v-if="chk.status && chk.status !== 'ok'"
                     v-model="chk.note"
                     type="text"
-                    placeholder="Ghi chú nguyên liệu thiếu / hư..."
+                    :placeholder="chk.status === 'low' ? 'Còn khoảng bao nhiêu? (VD: còn 1/3 hộp đang dùng, 0 hộp dự trù)...' : 'Ghi chú cụ thể (VD: Đã hết / bị hư cần đổi)...'"
                     class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-semibold outline-none"
                   />
                 </div>
@@ -1091,10 +1119,10 @@ const tabs = [
 ]
 
 const checklistOptions = [
-  { id: 'ok', label: 'Đủ', activeClass: 'bg-emerald-500 text-white border-emerald-600' },
-  { id: 'low', label: 'Sắp hết', activeClass: 'bg-amber-500 text-white border-amber-600' },
-  { id: 'out', label: 'Hết', activeClass: 'bg-red-600 text-white border-red-700' },
-  { id: 'damaged', label: 'Hư', activeClass: 'bg-purple-600 text-white border-purple-700' }
+  { id: 'ok', label: 'Đủ (+ dự trù)', activeClass: 'bg-emerald-500 text-white border-emerald-600' },
+  { id: 'low', label: 'Hết dự trù / Sắp hết', activeClass: 'bg-amber-500 text-white border-amber-600' },
+  { id: 'out', label: 'Đã hết', activeClass: 'bg-red-600 text-white border-red-700' },
+  { id: 'damaged', label: 'Hư / Lỗi', activeClass: 'bg-purple-600 text-white border-purple-700' }
 ]
 
 const activeTab = ref('attendance')
@@ -1256,7 +1284,20 @@ const otherOpenSameBranch = computed(() =>
 )
 
 const buildChecklistFromTemplate = (items) =>
-  (items || []).map(name => ({ name, status: 'ok', note: '' }))
+  (items || []).map(name => ({ name, status: '', note: '' }))
+
+const computeChecklistProgress = (list) => {
+  const arr = Array.isArray(list) ? list : []
+  const uncheckedItems = arr.filter(i => !i.status)
+  return {
+    total: arr.length,
+    checked: arr.length - uncheckedItems.length,
+    uncheckedItems
+  }
+}
+
+const openChecklistProgress = computed(() => computeChecklistProgress(openForm.value.checklist))
+const closeChecklistProgress = computed(() => computeChecklistProgress(closeForm.value.checklist))
 
 const loadTodayAttendance = async () => {
   const res = await staffFetch('/attendance/my-today')
@@ -1298,6 +1339,11 @@ const onClosePhotoCaptured = ({ photo_url, photo_source }) => {
 const submitCheckIn = async () => {
   if (openForm.value.open_cash === '' || openForm.value.open_cup_small === '' || openForm.value.open_cup_large === '') {
     showToast('Vui lòng nhập đầy đủ tiền đầu két, số ly 700ml và 1000ml!', 'warning')
+    return
+  }
+  if (openChecklistProgress.value.uncheckedItems.length > 0) {
+    const first = openChecklistProgress.value.uncheckedItems[0]
+    showToast(`Vui lòng kiểm tra & chọn tình trạng tất cả nguyên liệu (chưa chọn: "${first.name}")!`, 'warning', 4500)
     return
   }
   if (!openForm.value.photo_url) {
@@ -1344,6 +1390,7 @@ const submitCheckIn = async () => {
       showToast(data.message)
       openForm.value.photo_url = ''
       openForm.value.note = ''
+      openForm.value.checklist = buildChecklistFromTemplate(todayData.value.checklist_items)
       await loadTodayAttendance()
     } else {
       showToast(data.error || 'Không thể mở ca', 'error', 4000)
@@ -1444,6 +1491,11 @@ const submitCheckOut = async (confirmDiscrepancy = false) => {
   if (isSubmitting.value || !todayData.value.active_open_shift) return
   if (closeForm.value.close_cash === '' || closeForm.value.close_cup_small === '' || closeForm.value.close_cup_large === '') {
     showToast('Vui lòng nhập đầy đủ tiền cuối két, số ly 700ml và 1000ml!', 'warning')
+    return
+  }
+  if (closeChecklistProgress.value.uncheckedItems.length > 0) {
+    const first = closeChecklistProgress.value.uncheckedItems[0]
+    showToast(`Vui lòng kiểm tra & chọn tình trạng tất cả nguyên liệu (chưa chọn: "${first.name}")!`, 'warning', 4500)
     return
   }
   if (!closeForm.value.photo_url) {

@@ -133,7 +133,7 @@ function buildShiftTelegramMessage({ type, attendance, branch, employee }) {
             lines.push(`🔴 ĐÃ HẾT (${grouped.out.length}):\n${grouped.out.join('\n')}`);
         }
         if (grouped.low.length > 0) {
-            lines.push(`🟡 SẮP HẾT (${grouped.low.length}):\n${grouped.low.join('\n')}`);
+            lines.push(`🟡 HẾT DỰ TRÙ / SẮP HẾT (${grouped.low.length}):\n${grouped.low.join('\n')}`);
         }
         if (grouped.damaged.length > 0) {
             lines.push(`🟣 HƯ HỎNG (${grouped.damaged.length}):\n${grouped.damaged.join('\n')}`);

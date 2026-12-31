@@ -528,10 +528,37 @@ exports.getStats = async (req, res) => {
         `, [monthRange.startDateTime, monthRange.endDateTime, ...branchParam])
             .catch(() => [[]]);
 
-        const [results, [weekSalaryRows], [monthSalaryRows]] = await Promise.all([
+        const monthShiftSalaryPromise = db.query(`
+            SELECT COALESCE(SUM(sa.calculated_pay), 0) AS shift_pay,
+                   COUNT(sa.id) AS shift_count
+            FROM shift_attendances sa
+            WHERE sa.work_date >= ? AND sa.work_date <= ?
+              AND sa.status IN ('completed', 'approved', 'flagged')
+              ${branchId ? ' AND sa.branch_id = ?' : ''}
+        `, [monthRange.startDate, monthRange.endDate, ...branchParam])
+            .catch(() => [[{ shift_pay: 0, shift_count: 0 }]]);
+
+        const monthSalaryAdjPromise = db.query(`
+            SELECT COALESCE(SUM(
+                CASE
+                    WHEN pa.type IN ('bonus', 'allowance') THEN pa.amount
+                    WHEN pa.type = 'deduction' THEN -pa.amount
+                    ELSE 0
+                END
+            ), 0) AS adj_cost
+            FROM payroll_adjustments pa
+            LEFT JOIN employees e ON pa.employee_id = e.id
+            WHERE pa.adjustment_date >= ? AND pa.adjustment_date <= ?
+              ${branchId ? ' AND COALESCE(pa.branch_id, e.primary_branch_id) = ?' : ''}
+        `, [monthRange.startDate, monthRange.endDate, ...branchParam])
+            .catch(() => [[{ adj_cost: 0 }]]);
+
+        const [results, [weekSalaryRows], [monthSalaryRows], [monthShiftSalaryRows], [monthSalaryAdjRows]] = await Promise.all([
             Promise.all(queries),
             weekSalaryPromise,
-            monthSalaryPromise
+            monthSalaryPromise,
+            monthShiftSalaryPromise,
+            monthSalaryAdjPromise
         ]);
         const [
             [dayStatsRows],
@@ -618,9 +645,14 @@ exports.getStats = async (req, res) => {
         const weekSalarySummary = summarizePaidPayments(weekSalaryRows || []);
         const monthPaidSalary = monthSalarySummary.total_paid;
         const monthPaidSalaryCount = monthSalarySummary.payment_count;
+        const monthAccruedSalary = Math.max(0, Math.round(
+            (parseFloat(monthShiftSalaryRows?.[0]?.shift_pay) || 0) +
+            (parseFloat(monthSalaryAdjRows?.[0]?.adj_cost) || 0)
+        ));
+        const monthUnpaidSalary = Math.max(0, monthAccruedSalary - monthPaidSalary);
         const weekPaidSalary = weekSalarySummary.total_paid;
         const weekPaidSalaryCount = weekSalarySummary.payment_count;
-        const monthNetProfit = monthProfit - monthNonSalaryExpenses - monthPaidSalary;
+        const monthNetProfit = monthProfit - monthNonSalaryExpenses - monthAccruedSalary;
 
         res.json({
             branch_id: branchId || 'all',
@@ -647,6 +679,8 @@ exports.getStats = async (req, res) => {
                 non_salary_expenses: monthNonSalaryExpenses,
                 owner_cash_collected: monthOwnerCashCollected,
                 bom_restock_expenses: monthBomRestockExpenses,
+                accrued_salary: monthAccruedSalary,
+                unpaid_salary: monthUnpaidSalary,
                 paid_salary: monthPaidSalary,
                 paid_salary_count: monthPaidSalaryCount,
                 net_profit: monthNetProfit,
@@ -785,7 +819,9 @@ exports.exportMonthlyExcel = async (req, res) => {
             [details],
             [toppings],
             [expenses],
-            [dailyCashRows]
+            [dailyCashRows],
+            [monthShiftSalaryRows],
+            [monthSalaryAdjRows]
         ] = await Promise.all([
             branchId
                 ? db.query('SELECT id, code, name FROM branches WHERE id = ?', [branchId])
@@ -837,7 +873,29 @@ exports.exportMonthlyExcel = async (req, res) => {
                 SELECT branch_id, DATE_FORMAT(date, '%Y-%m-%d') as date_str, initial_cash, is_manual_initial, actual_ending_cash, notes
                 FROM daily_cash
                 WHERE date >= ? AND date <= ? ${branchSqlRaw}
-            `, [range.startDate, range.endDate, ...branchParam])
+            `, [range.startDate, range.endDate, ...branchParam]),
+
+            db.query(`
+                SELECT COALESCE(SUM(sa.calculated_pay), 0) AS shift_pay
+                FROM shift_attendances sa
+                WHERE sa.work_date >= ? AND sa.work_date <= ?
+                  AND sa.status IN ('completed', 'approved', 'flagged')
+                  ${branchId ? ' AND sa.branch_id = ?' : ''}
+            `, [range.startDate, range.endDate, ...branchParam]).catch(() => [[{ shift_pay: 0 }]]),
+
+            db.query(`
+                SELECT COALESCE(SUM(
+                    CASE
+                        WHEN pa.type IN ('bonus', 'allowance') THEN pa.amount
+                        WHEN pa.type = 'deduction' THEN -pa.amount
+                        ELSE 0
+                    END
+                ), 0) AS adj_cost
+                FROM payroll_adjustments pa
+                LEFT JOIN employees e ON pa.employee_id = e.id
+                WHERE pa.adjustment_date >= ? AND pa.adjustment_date <= ?
+                  ${branchId ? ' AND COALESCE(pa.branch_id, e.primary_branch_id) = ?' : ''}
+            `, [range.startDate, range.endDate, ...branchParam]).catch(() => [[{ adj_cost: 0 }]])
         ]);
 
         const scopeLabel = branchId && branchRows[0]
@@ -1020,7 +1078,11 @@ exports.exportMonthlyExcel = async (req, res) => {
         }
 
         const grossProfitMonth = totalRevenueMonth - totalCogsMonth;
-        const netOperatingProfitMonth = grossProfitMonth - operatingExpensesMonth;
+        const accruedSalaryMonth = Math.max(0, Math.round(
+            (parseFloat(monthShiftSalaryRows?.[0]?.shift_pay) || 0) +
+            (parseFloat(monthSalaryAdjRows?.[0]?.adj_cost) || 0)
+        ));
+        const netOperatingProfitMonth = grossProfitMonth - operatingExpensesMonth - accruedSalaryMonth;
         const avgOrderValue = totalOrdersMonth > 0 ? Math.round(totalRevenueMonth / totalOrdersMonth) : 0;
         const foodCostRatio = totalRevenueMonth > 0 ? (totalCogsMonth / totalRevenueMonth) : 0;
         const exportTimestamp = getVietnamDateTimeDisplay();
@@ -1082,9 +1144,17 @@ exports.exportMonthlyExcel = async (req, res) => {
         }
 
         sheet1Rows.push({
+            cells: [
+                { v: 'Tổng lương phát sinh trong tháng (theo ca + thưởng − phạt)', s: STYLES.TEXT },
+                { v: accruedSalaryMonth, s: STYLES.CURRENCY },
+                { v: 'Tính toàn bộ lương ca phát sinh trong tháng', s: STYLES.TEXT }
+            ]
+        });
+
+        sheet1Rows.push({
             height: 24,
             cells: [
-                { v: 'LỢI NHUẬN SAU CHI PHÍ VẬN HÀNH (CHƯA TRỪ LƯƠNG)', s: STYLES.TOTAL_LABEL },
+                { v: 'LÃI RÒNG THỰC TẾ THÁNG (LN GỘP − CHI VẬN HÀNH − LƯƠNG PHÁT SINH)', s: STYLES.TOTAL_LABEL },
                 { v: netOperatingProfitMonth, s: STYLES.TOTAL_CURRENCY },
                 { v: 'Đã loại trừ tiền nộp về chủ, nhập sỉ BOM và dòng lương trong sổ chi', s: STYLES.TOTAL_LABEL }
             ]

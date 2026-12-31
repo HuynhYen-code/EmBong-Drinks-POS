@@ -209,10 +209,13 @@
           </div>
 
           <div>
-            <div class="text-xs font-bold text-gray-500 mb-0.5">Lương Đã Trả Tháng</div>
-            <div class="text-base sm:text-xl font-black text-purple-700 break-words">{{ formatPrice(monthStats.paid_salary || 0) }}</div>
+            <div class="text-xs font-bold text-gray-500 mb-0.5">Lương Phát Sinh Tháng</div>
+            <div class="text-base sm:text-xl font-black text-purple-700 break-words">{{ formatPrice(monthStats.accrued_salary ?? monthStats.paid_salary ?? 0) }}</div>
             <div class="text-[11px] text-gray-500 font-medium">
-              {{ monthStats.paid_salary_count || 0 }} phiếu · Chi vận hành {{ formatPrice(monthStats.non_salary_expenses ?? monthStats.expenses ?? 0) }}
+              Đã trả {{ formatPrice(monthStats.paid_salary || 0) }} ({{ monthStats.paid_salary_count || 0 }} phiếu)<template v-if="(monthStats.unpaid_salary || 0) > 0"> · Còn {{ formatPrice(monthStats.unpaid_salary) }}</template>
+            </div>
+            <div class="text-[11px] text-gray-400 font-medium">
+              Chi vận hành: {{ formatPrice(monthStats.non_salary_expenses ?? monthStats.expenses ?? 0) }}
             </div>
           </div>
 
@@ -605,7 +608,7 @@ const weekSalary = ref({ week_start: '', week_end: '', paid_salary: 0, payment_c
 const todayStats = ref({ revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0, cups: 0 })
 const monthStats = ref({
   revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0,
-  expenses: 0, non_salary_expenses: 0, owner_cash_collected: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
+  expenses: 0, non_salary_expenses: 0, owner_cash_collected: 0, accrued_salary: 0, unpaid_salary: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
   cups: 0, total_orders: 0
 })
 const dateItemsBreakdown = ref([])
@@ -655,7 +658,7 @@ const fetchData = async () => {
       weekSalary.value = data.week_salary || { week_start: '', week_end: '', paid_salary: 0, payment_count: 0 }
       monthStats.value = data.this_month || {
         revenue: 0, cash_revenue: 0, transfer_revenue: 0, cogs: 0, profit: 0,
-        expenses: 0, non_salary_expenses: 0, owner_cash_collected: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
+        expenses: 0, non_salary_expenses: 0, owner_cash_collected: 0, accrued_salary: 0, unpaid_salary: 0, paid_salary: 0, paid_salary_count: 0, net_profit: 0,
         cups: 0, total_orders: 0
       }
       dateItemsBreakdown.value = data.date_items_breakdown || []

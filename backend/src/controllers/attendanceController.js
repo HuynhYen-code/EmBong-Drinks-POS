@@ -64,7 +64,7 @@ function formatMoneyVN(v) {
 }
 
 function buildChecklistAlertLines(list) {
-    const labels = { low: 'Sắp hết', out: 'Đã hết', damaged: 'Hư hỏng' };
+    const labels = { low: 'Hết dự trù / Sắp hết', out: 'Đã hết', damaged: 'Hư hỏng' };
     return (list || [])
         .filter(i => i && i.status && i.status !== 'ok')
         .map(i => `- ${i.name}: ${labels[i.status] || i.status}${i.note ? ` (${i.note})` : ''}`);
