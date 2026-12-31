@@ -134,6 +134,26 @@
                   {{ flagLabel(fl) }}
                 </span>
               </div>
+
+              <!-- Huy hiệu KPI ca -->
+              <div
+                v-if="att.kpi && att.kpi.enabled && (att.kpi.toppings_count > 0 || att.kpi.revenue_tier > 0 || att.kpi.awarded_amount > 0)"
+                class="flex flex-wrap gap-1.5 pt-1"
+              >
+                <span v-if="att.kpi.revenue_tier > 0" class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[11px] font-extrabold">
+                  Mốc {{ att.kpi.revenue_tier }}
+                </span>
+                <span v-if="att.kpi.toppings_count > 0" class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 text-[11px] font-extrabold">
+                  Topping: {{ att.kpi.toppings_count }}
+                </span>
+                <span v-if="att.kpi.awarded_adjustment_id" class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">
+                  ✓ Đã thưởng KPI +{{ formatPrice(att.kpi.awarded_amount) }}
+                </span>
+                <span v-else-if="att.kpi.suggested_bonus > 0" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[11px] font-extrabold inline-flex items-center gap-1">
+                  <Trophy class="w-3 h-3" />
+                  <span>Gợi ý KPI +{{ formatPrice(att.kpi.suggested_bonus) }}</span>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -264,6 +284,73 @@
                 <div>700ml: Tiêu hao <strong>{{ selectedAtt.open_cup_small + selectedAtt.restocked_cup_small - selectedAtt.close_cup_small }}</strong> vs POS <strong>{{ selectedAtt.pos_cup_small }}</strong> → <strong :class="selectedAtt.cup_small_diff === 0 ? 'text-emerald-600' : 'text-red-600'">Lệch {{ selectedAtt.cup_small_diff }}</strong></div>
                 <div>1000ml: Tiêu hao <strong>{{ selectedAtt.open_cup_large + selectedAtt.restocked_cup_large - selectedAtt.close_cup_large }}</strong> vs POS <strong>{{ selectedAtt.pos_cup_large }}</strong> → <strong :class="selectedAtt.cup_large_diff === 0 ? 'text-emerald-600' : 'text-red-600'">Lệch {{ selectedAtt.cup_large_diff }}</strong></div>
               </div>
+            </div>
+          </div>
+
+          <!-- 2b. Thưởng KPI Ca Này -->
+          <div
+            v-if="selectedAtt.checkout_at && selectedAtt.kpi && selectedAtt.kpi.enabled"
+            class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2.5 text-xs"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-bold text-amber-900 uppercase inline-flex items-center gap-1.5">
+                <Trophy class="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Thưởng KPI Ca Này (Chạy Đông &amp; Topping)</span>
+              </div>
+              <span v-if="selectedAtt.kpi.revenue_tier > 0" class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">
+                Đạt Mốc {{ selectedAtt.kpi.revenue_tier }} ({{ selectedAtt.kpi.slot === 'morning' ? 'Sáng' : 'Chiều' }})
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="bg-white p-2.5 rounded-xl border border-amber-100">
+                <div class="text-[10px] font-bold text-gray-400 uppercase">Doanh thu ca</div>
+                <div class="font-black text-sm text-textmain">{{ formatPrice(selectedAtt.kpi.pos_revenue) }}</div>
+                <div class="text-[10px] text-gray-500">M1: {{ formatPrice(selectedAtt.kpi.tier1_target) }} · M2: {{ formatPrice(selectedAtt.kpi.tier2_target) }}</div>
+              </div>
+              <div class="bg-white p-2.5 rounded-xl border border-amber-100">
+                <div class="text-[10px] font-bold text-gray-400 uppercase">Topping bán được</div>
+                <div class="font-black text-sm text-purple-700">{{ selectedAtt.kpi.toppings_count }} phần</div>
+                <div class="text-[10px] text-gray-500">Thưởng topping: +{{ formatPrice(selectedAtt.kpi.topping_bonus) }}</div>
+              </div>
+              <div class="bg-white p-2.5 rounded-xl border border-amber-100">
+                <div class="text-[10px] font-bold text-gray-400 uppercase">Tổng gợi ý KPI</div>
+                <div class="font-black text-sm text-emerald-700">+{{ formatPrice(selectedAtt.kpi.suggested_bonus) }}</div>
+                <div class="text-[10px] text-gray-500">
+                  Mốc (+{{ formatPrice(selectedAtt.kpi.revenue_bonus) }}) + Topping (+{{ formatPrice(selectedAtt.kpi.topping_bonus) }})
+                </div>
+              </div>
+            </div>
+
+            <div v-if="selectedAtt.kpi.has_mismatch && !selectedAtt.kpi.awarded_adjustment_id" class="text-[11px] font-bold text-amber-800 bg-amber-100/70 px-3 py-1.5 rounded-lg">
+              Lưu ý: Ca có lệch két/ly nên gợi ý tự động = 0đ (chủ quán vẫn có thể chủ động nhập mức thưởng nếu muốn).
+            </div>
+            <div v-if="selectedAtt.kpi.is_co_worker && !selectedAtt.kpi.awarded_adjustment_id" class="text-[11px] font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg">
+              Ca có nhân viên đồng ca — bạn có thể chia đều tiền thưởng trước khi bấm cộng.
+            </div>
+
+            <div v-if="selectedAtt.kpi.awarded_adjustment_id" class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold inline-flex items-center gap-1.5">
+              <CheckCircle2 class="w-4 h-4 shrink-0" />
+              <span>Đã cộng thưởng KPI +{{ formatPrice(selectedAtt.kpi.awarded_amount) }} vào phiếu lương nhân viên</span>
+            </div>
+            <div v-else class="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                v-model.number="kpiAwardAmount"
+                type="number"
+                min="0"
+                step="500"
+                placeholder="Số tiền thưởng KPI..."
+                class="w-40 px-3 py-2 bg-white border border-amber-300 rounded-xl font-black text-xs text-textmain"
+              />
+              <button
+                type="button"
+                @click="awardKpi(selectedAtt)"
+                :disabled="isAwardingKpi || !(kpiAwardAmount > 0)"
+                class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <Trophy class="w-3.5 h-3.5" />
+                <span>{{ isAwardingKpi ? 'Đang cộng...' : '+ Cộng Thưởng KPI Vào Lương' }}</span>
+              </button>
             </div>
           </div>
 
@@ -439,7 +526,8 @@ import {
   AlertTriangle,
   RotateCcw,
   CheckCircle2,
-  Trash2
+  Trash2,
+  Trophy
 } from 'lucide-vue-next'
 import { getTodayVN, addDaysStr, formatDateVN, formatPrice, showToast } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
@@ -462,6 +550,8 @@ const zoomPhoto = ref('')
 const showManualModal = ref(false)
 const manualForm = ref({})
 const isSavingAtt = ref(false)
+const isAwardingKpi = ref(false)
+const kpiAwardAmount = ref(0)
 const quickApprovingId = ref(null)
 
 const flaggedCount = computed(() => attendances.value.filter(a => a.status === 'flagged').length)
@@ -531,11 +621,35 @@ onMounted(init)
 
 const openDetailModal = (att) => {
   selectedAtt.value = att
+  kpiAwardAmount.value = att.kpi ? (Number(att.kpi.suggested_bonus) || Number(att.kpi.raw_bonus) || 0) : 0
   reviewForm.value = {
     payable_minutes: att.payable_minutes,
     hourly_rate_snapshot: att.hourly_rate_snapshot,
     status: att.status === 'flagged' ? 'approved' : att.status,
     admin_note: att.admin_note || ''
+  }
+}
+
+const awardKpi = async (att) => {
+  if (isAwardingKpi.value || !att || !(kpiAwardAmount.value > 0)) return
+  isAwardingKpi.value = true
+  try {
+    const res = await adminFetch(`/attendance/${att.id}/award-kpi`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: kpiAwardAmount.value })
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.ok) {
+      showToast(data.message || 'Đã cộng thưởng KPI!')
+      await fetchAttendances()
+      const refreshed = attendances.value.find(a => a.id === att.id)
+      if (refreshed) openDetailModal(refreshed)
+    } else {
+      showToast(data.error || 'Không thể cộng thưởng KPI', 'error')
+    }
+  } finally {
+    isAwardingKpi.value = false
   }
 }
 

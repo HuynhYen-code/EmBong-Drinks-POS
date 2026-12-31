@@ -1,10 +1,11 @@
 const db = require('./db');
 
-const CURRENT_SCHEMA_VERSION = '2026_12_31_v5_expense_funding_source';
+const CURRENT_SCHEMA_VERSION = '2026_12_31_v6_shift_kpi';
 
 let ordersColumnsVerified = false;
 let shiftTemplatesColumnsVerified = false;
 let expensesColumnsVerified = false;
+let shiftKpiColumnsVerified = false;
 let cupRestocksTableVerified = false;
 let warningsTableVerified = false;
 const migrationState = {
@@ -112,6 +113,28 @@ async function ensureExpensesColumns(force = false) {
     return true;
 }
 
+async function ensureShiftAttendanceKpiColumns(force = false) {
+    if (shiftKpiColumnsVerified && !force) return true;
+
+    const [colRows] = await db.query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shift_attendances'`
+    );
+    const cols = new Set(colRows.map(r => String(getField(r, 'COLUMN_NAME') || '').toLowerCase()));
+
+    if (!cols.has('pos_toppings_count')) {
+        console.log('[Migration] Adding shift_attendances.pos_toppings_count...');
+        await db.query('ALTER TABLE shift_attendances ADD COLUMN pos_toppings_count INT DEFAULT NULL');
+    }
+    if (!cols.has('kpi_bonus_adjustment_id')) {
+        console.log('[Migration] Adding shift_attendances.kpi_bonus_adjustment_id...');
+        await db.query('ALTER TABLE shift_attendances ADD COLUMN kpi_bonus_adjustment_id INT DEFAULT NULL');
+    }
+
+    shiftKpiColumnsVerified = true;
+    return true;
+}
+
 async function ensureCupRestocksTable(force = false) {
     if (cupRestocksTableVerified && !force) return true;
     await db.query(`
@@ -181,6 +204,7 @@ async function autoMigrate() {
                 ordersColumnsVerified = true;
                 shiftTemplatesColumnsVerified = true;
                 expensesColumnsVerified = true;
+                shiftKpiColumnsVerified = true;
                 cupRestocksTableVerified = true;
                 warningsTableVerified = true;
                 migrationState.status = 'up_to_date';
@@ -573,6 +597,8 @@ async function autoMigrate() {
                         cash_diff DECIMAL(12, 2) DEFAULT NULL,
                         pos_cup_small INT NOT NULL DEFAULT 0,
                         pos_cup_large INT NOT NULL DEFAULT 0,
+                        pos_toppings_count INT DEFAULT NULL,
+                        kpi_bonus_adjustment_id INT DEFAULT NULL,
                         cup_small_diff INT DEFAULT NULL,
                         cup_large_diff INT DEFAULT NULL,
                         flags_json TEXT,
@@ -586,7 +612,10 @@ async function autoMigrate() {
                         INDEX idx_att_status (status)
                     )
                 `);
+            } else {
+                await ensureShiftAttendanceKpiColumns(true);
             }
+            shiftKpiColumnsVerified = true;
         });
 
         // 10. Bảng payroll_adjustments (Thưởng / Phụ cấp / Phạt / Ứng lương)
@@ -758,6 +787,7 @@ async function autoMigrate() {
 autoMigrate.ensureOrdersColumns = ensureOrdersColumns;
 autoMigrate.ensureShiftTemplatesColumns = ensureShiftTemplatesColumns;
 autoMigrate.ensureExpensesColumns = ensureExpensesColumns;
+autoMigrate.ensureShiftAttendanceKpiColumns = ensureShiftAttendanceKpiColumns;
 autoMigrate.ensureCupRestocksTable = ensureCupRestocksTable;
 autoMigrate.ensureWarningsTable = ensureWarningsTable;
 autoMigrate.getMigrationState = getMigrationState;

@@ -2,6 +2,8 @@ const db = require('../config/db');
 const {
     getVietnamDateStr,
     getVietnamDateTimeStr,
+    getVietnamMonthStr,
+    getMonthDateRange,
     addDays,
     parseVNDateTimeToMs,
     haversineMeters,
@@ -15,7 +17,61 @@ const {
 } = require('../utils/dateHelper');
 const { getRawSettings } = require('./settingsController');
 const { sendShiftTelegramNotification } = require('../utils/telegramNotifier');
-const { ensureCupRestocksTable, ensureWarningsTable } = require('../config/autoMigrate');
+const { parseKpiRules, evaluateShiftKpi } = require('../utils/kpiHelper');
+const { ensureCupRestocksTable, ensureWarningsTable, ensureShiftAttendanceKpiColumns } = require('../config/autoMigrate');
+
+async function resolveToppingsCountsForShifts(shifts) {
+    const map = new Map();
+    const needsQuery = [];
+    for (const sh of (shifts || [])) {
+        if (sh.pos_toppings_count !== null && sh.pos_toppings_count !== undefined) {
+            map.set(sh.id, Math.max(0, parseInt(sh.pos_toppings_count, 10) || 0));
+        } else if (sh.checkin_at && sh.checkout_at && sh.status !== 'open') {
+            needsQuery.push(sh);
+        } else {
+            map.set(sh.id, 0);
+        }
+    }
+    if (needsQuery.length > 0) {
+        await Promise.all(needsQuery.map(async (sh) => {
+            try {
+                const [rows] = await db.query(
+                    `SELECT COALESCE(SUM(odt.quantity), 0) AS qty
+                     FROM order_detail_toppings odt
+                     JOIN order_details od ON odt.order_detail_id = od.id
+                     JOIN orders o ON od.order_id = o.id
+                     WHERE o.branch_id = ? AND o.created_at >= ? AND o.created_at <= ?`,
+                    [sh.branch_id, sh.checkin_at, sh.checkout_at]
+                );
+                map.set(sh.id, Math.max(0, parseInt(rows?.[0]?.qty, 10) || 0));
+            } catch {
+                map.set(sh.id, 0);
+            }
+        }));
+    }
+    return map;
+}
+
+async function loadAwardedKpiAdjustments(shifts) {
+    const map = new Map();
+    const adjIds = [...new Set(
+        (shifts || [])
+            .map(s => parseInt(s.kpi_bonus_adjustment_id, 10))
+            .filter(id => Number.isFinite(id) && id > 0)
+    )];
+    if (adjIds.length === 0) return map;
+    try {
+        const placeholders = adjIds.map(() => '?').join(',');
+        const [rows] = await db.query(
+            `SELECT id, amount, reason FROM payroll_adjustments WHERE id IN (${placeholders})`,
+            adjIds
+        );
+        for (const r of rows) {
+            map.set(Number(r.id), r);
+        }
+    } catch {}
+    return map;
+}
 
 function applyResolvedShiftTime(row) {
     if (!row) return row;
@@ -158,8 +214,12 @@ exports.getMyToday = async (req, res) => {
     const empId = req.employee.id;
 
     try {
+        await ensureShiftAttendanceKpiColumns().catch(() => {});
         const settings = await getRawSettings();
         const checklistItems = parseJsonSafe(settings.checklist_items, []);
+        const kpiRules = parseKpiRules(settings);
+        const monthRange = getMonthDateRange(getVietnamMonthStr());
+        const [yyyy, mm] = monthRange.month.split('-');
 
         const [[branches], [shiftTemplates], [todaySchedules], [openAttendances], [recentAttendances], [todayOpenOthers]] = await Promise.all([
             db.query('SELECT id, code, name, address, latitude, longitude, geofence_radius_m, strict_geofence FROM branches WHERE is_active = 1 ORDER BY id ASC'),
@@ -233,11 +293,82 @@ exports.getMyToday = async (req, res) => {
         }
 
         await ensureWarningsTable().catch(() => {});
-        const [warnCountRows] = await db.query(
-            'SELECT COUNT(*) as cnt FROM employee_warnings WHERE employee_id = ? AND acknowledged_at IS NULL',
-            [empId]
-        ).catch(() => [[{ cnt: 0 }]]);
+        const [[warnCountRows], [monthClosedRows]] = await Promise.all([
+            db.query(
+                'SELECT COUNT(*) as cnt FROM employee_warnings WHERE employee_id = ? AND acknowledged_at IS NULL',
+                [empId]
+            ).catch(() => [[{ cnt: 0 }]]),
+            db.query(
+                `SELECT sa.*, DATE_FORMAT(sa.work_date, '%Y-%m-%d') as work_date,
+                        DATE_FORMAT(sa.checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at,
+                        DATE_FORMAT(sa.checkout_at, '%Y-%m-%d %H:%i:%s') as checkout_at,
+                        b.code as branch_code,
+                        st.name as shift_name, st.start_time, st.end_time, st.branch_times_json
+                 FROM shift_attendances sa
+                 LEFT JOIN branches b ON sa.branch_id = b.id
+                 LEFT JOIN shift_templates st ON sa.shift_template_id = st.id
+                 WHERE sa.employee_id = ?
+                   AND sa.work_date >= ? AND sa.work_date <= ?
+                   AND sa.status IN ('completed', 'approved', 'flagged')
+                 ORDER BY sa.work_date DESC, sa.checkin_at DESC`,
+                [empId, monthRange.startDate, monthRange.endDate]
+            ).catch(() => [[]])
+        ]);
         const unacknowledgedWarningsCount = parseInt(warnCountRows[0]?.cnt, 10) || 0;
+
+        // Tổng hợp thành tích KPI chỉ từ các ca ĐÃ KẾT CA trong tháng (không lộ doanh thu ca đang mở)
+        const monthClosedResolved = (monthClosedRows || []).map(applyResolvedShiftTime);
+        const [kpiToppingsMap, kpiAwardedMap] = await Promise.all([
+            resolveToppingsCountsForShifts(monthClosedResolved),
+            loadAwardedKpiAdjustments(monthClosedResolved)
+        ]);
+        let totalToppingsSold = 0;
+        let tier1ShiftsCount = 0;
+        let tier2ShiftsCount = 0;
+        let awardedKpiTotal = 0;
+        let estimatedPendingKpiTotal = 0;
+        const recentAchievements = [];
+        for (const sh of monthClosedResolved) {
+            const adj = sh.kpi_bonus_adjustment_id ? (kpiAwardedMap.get(Number(sh.kpi_bonus_adjustment_id)) || null) : null;
+            const kpi = evaluateShiftKpi({
+                shift: sh,
+                toppingsCount: kpiToppingsMap.get(sh.id) || 0,
+                rules: kpiRules,
+                awardedAdjustment: adj
+            });
+            totalToppingsSold += kpi.toppings_count;
+            if (kpi.revenue_tier === 1) tier1ShiftsCount += 1;
+            else if (kpi.revenue_tier === 2) tier2ShiftsCount += 1;
+            if (kpi.awarded_adjustment_id) {
+                awardedKpiTotal += kpi.awarded_amount;
+            } else if (kpi.suggested_bonus > 0) {
+                estimatedPendingKpiTotal += kpi.suggested_bonus;
+            }
+            if (recentAchievements.length < 6 && (kpi.toppings_count > 0 || kpi.revenue_tier > 0 || kpi.awarded_amount > 0)) {
+                recentAchievements.push({
+                    id: sh.id,
+                    work_date: sh.work_date,
+                    branch_code: sh.branch_code || `CN${sh.branch_id}`,
+                    shift_name: sh.shift_name || 'Ca',
+                    toppings_count: kpi.toppings_count,
+                    revenue_tier: kpi.revenue_tier,
+                    eligible: kpi.eligible,
+                    suggested_bonus: kpi.suggested_bonus,
+                    awarded_amount: kpi.awarded_amount,
+                    is_awarded: Boolean(kpi.awarded_adjustment_id)
+                });
+            }
+        }
+        const kpiSummary = {
+            month_label: `${mm}/${yyyy}`,
+            total_closed_shifts: monthClosedResolved.length,
+            total_toppings_sold: totalToppingsSold,
+            tier1_shifts_count: tier1ShiftsCount,
+            tier2_shifts_count: tier2ShiftsCount,
+            awarded_kpi_total: Math.round(awardedKpiTotal),
+            estimated_pending_kpi_total: Math.round(estimatedPendingKpiTotal),
+            recent_achievements: recentAchievements
+        };
 
         res.json({
             today: todayStr,
@@ -246,6 +377,8 @@ exports.getMyToday = async (req, res) => {
             branches,
             shift_templates: shiftTemplates.map(attachBranchTimes),
             checklist_items: checklistItems,
+            kpi_rules: kpiRules,
+            kpi_summary: kpiSummary,
             today_schedules: todaySchedules.map(applyResolvedShiftTime),
             active_open_shift: activeOpen,
             active_open_expenses: openShiftExpenses,
@@ -752,9 +885,10 @@ exports.checkOut = async (req, res) => {
         const hourlyRate = parseFloat(shift.hourly_rate_snapshot) || 17000;
         const calculatedPay = Math.round((payableMinutes / 60) * hourlyRate);
 
-        // Truy vấn POS + chi két + châm ly giữa ca trong thời gian ca [checkin_at, checkout_at]
+        // Truy vấn POS + chi két + châm ly giữa ca + topping bán ra trong thời gian ca [checkin_at, checkout_at]
         await ensureCupRestocksTable().catch(() => {});
-        const [[posSalesRows], [posDetailRows], [shiftExpRows], [midRestockRows]] = await Promise.all([
+        await ensureShiftAttendanceKpiColumns().catch(() => {});
+        const [[posSalesRows], [posDetailRows], [shiftExpRows], [midRestockRows], [posToppingRows]] = await Promise.all([
             db.query(`
                 SELECT
                     COUNT(id) as order_count,
@@ -781,13 +915,21 @@ exports.checkOut = async (req, res) => {
                        COALESCE(SUM(restocked_large), 0) as sum_large
                 FROM shift_cup_restocks
                 WHERE attendance_id = ?
-            `, [shift.id]).catch(() => [[{ sum_small: 0, sum_large: 0 }]])
+            `, [shift.id]).catch(() => [[{ sum_small: 0, sum_large: 0 }]]),
+            db.query(`
+                SELECT COALESCE(SUM(odt.quantity), 0) AS topping_qty
+                FROM order_detail_toppings odt
+                JOIN order_details od ON odt.order_detail_id = od.id
+                JOIN orders o ON od.order_id = o.id
+                WHERE o.branch_id = ? AND o.created_at >= ? AND o.created_at <= ?
+            `, [shift.branch_id, shift.checkin_at_str, nowStr]).catch(() => [[{ topping_qty: 0 }]])
         ]);
 
         const posOrderCount = parseInt(posSalesRows[0]?.order_count, 10) || 0;
         const posCashSales = parseFloat(posSalesRows[0]?.cash_sales) || 0;
         const posTransferSales = parseFloat(posSalesRows[0]?.transfer_sales) || 0;
         const shiftExpensesTotal = parseFloat(shiftExpRows[0]?.total_exp) || 0;
+        const posToppingsCount = Math.max(0, parseInt(posToppingRows?.[0]?.topping_qty, 10) || 0);
 
         let posCupSmall = 0;
         let posCupLarge = 0;
@@ -868,6 +1010,7 @@ exports.checkOut = async (req, res) => {
                 cash_diff = ?,
                 pos_cup_small = ?,
                 pos_cup_large = ?,
+                pos_toppings_count = ?,
                 cup_small_diff = ?,
                 cup_large_diff = ?,
                 flags_json = ?,
@@ -900,6 +1043,7 @@ exports.checkOut = async (req, res) => {
                 cashDiff,
                 posCupSmall,
                 posCupLarge,
+                posToppingsCount,
                 cupSmallDiff,
                 cupLargeDiff,
                 JSON.stringify(finalFlags),
@@ -953,6 +1097,10 @@ exports.getAdminList = async (req, res) => {
     const toDate = to || today;
 
     try {
+        await ensureShiftAttendanceKpiColumns().catch(() => {});
+        const settings = await getRawSettings();
+        const kpiRules = parseKpiRules(settings);
+
         let sql = `
             SELECT sa.*,
                    DATE_FORMAT(sa.work_date, '%Y-%m-%d') as work_date,
@@ -1016,8 +1164,25 @@ exports.getAdminList = async (req, res) => {
             }
         }
 
-        const formatted = rows.map(r => {
-            const resolvedRow = applyResolvedShiftTime(r);
+        const resolvedRows = rows.map(r => applyResolvedShiftTime(r));
+        const closedRows = resolvedRows.filter(r => r.status !== 'open' && r.checkout_at);
+        const [toppingsByShift, awardedById] = await Promise.all([
+            resolveToppingsCountsForShifts(closedRows),
+            loadAwardedKpiAdjustments(resolvedRows)
+        ]);
+
+        const formatted = resolvedRows.map(resolvedRow => {
+            const isClosed = resolvedRow.status !== 'open' && Boolean(resolvedRow.checkout_at);
+            const kpi = isClosed
+                ? evaluateShiftKpi({
+                    shift: resolvedRow,
+                    toppingsCount: toppingsByShift.get(resolvedRow.id) || 0,
+                    rules: kpiRules,
+                    awardedAdjustment: resolvedRow.kpi_bonus_adjustment_id
+                        ? (awardedById.get(Number(resolvedRow.kpi_bonus_adjustment_id)) || null)
+                        : null
+                })
+                : null;
             return {
                 ...resolvedRow,
                 hourly_rate_snapshot: parseFloat(resolvedRow.hourly_rate_snapshot) || 0,
@@ -1034,7 +1199,8 @@ exports.getAdminList = async (req, res) => {
                 close_checklist: parseJsonSafe(resolvedRow.close_checklist_json),
                 flags: parseJsonSafe(resolvedRow.flags_json),
                 expenses: expByAtt[resolvedRow.id] || [],
-                cup_restocks: restockByAtt[resolvedRow.id] || []
+                cup_restocks: restockByAtt[resolvedRow.id] || [],
+                kpi
             };
         });
 
@@ -1157,6 +1323,100 @@ exports.adminManualCreate = async (req, res) => {
         );
 
         res.status(201).json({ id: result.insertId, message: 'Đã thêm bản ghi chấm công thủ công thành công!' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+};
+
+exports.adminAwardKpi = async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!id) return res.status(400).json({ error: 'ID ca làm việc không hợp lệ' });
+
+    try {
+        await ensureShiftAttendanceKpiColumns();
+        const [rows] = await db.query(
+            `SELECT sa.*, DATE_FORMAT(sa.work_date, '%Y-%m-%d') as work_date,
+                    DATE_FORMAT(sa.checkin_at, '%Y-%m-%d %H:%i:%s') as checkin_at,
+                    DATE_FORMAT(sa.checkout_at, '%Y-%m-%d %H:%i:%s') as checkout_at,
+                    b.code as branch_code, b.name as branch_name,
+                    e.full_name as employee_name,
+                    st.name as shift_name, st.start_time, st.end_time, st.branch_times_json
+             FROM shift_attendances sa
+             LEFT JOIN branches b ON sa.branch_id = b.id
+             LEFT JOIN employees e ON sa.employee_id = e.id
+             LEFT JOIN shift_templates st ON sa.shift_template_id = st.id
+             WHERE sa.id = ? LIMIT 1`,
+            [id]
+        );
+        if (rows.length === 0) return res.status(404).json({ error: 'Không tìm thấy ca chấm công' });
+        const shift = applyResolvedShiftTime(rows[0]);
+        if (shift.status === 'open' || !shift.checkout_at) {
+            return res.status(400).json({ error: 'Chỉ cộng thưởng KPI sau khi ca đã kết ca' });
+        }
+
+        if (shift.kpi_bonus_adjustment_id) {
+            const [existingAdj] = await db.query(
+                'SELECT id FROM payroll_adjustments WHERE id = ? LIMIT 1',
+                [shift.kpi_bonus_adjustment_id]
+            );
+            if (existingAdj.length > 0) {
+                return res.status(409).json({ error: 'Ca làm này đã được cộng thưởng KPI trước đó rồi!' });
+            }
+        }
+
+        const [toppingsMap, settings] = await Promise.all([
+            resolveToppingsCountsForShifts([shift]),
+            getRawSettings()
+        ]);
+        const kpiRules = parseKpiRules(settings);
+        const kpi = evaluateShiftKpi({
+            shift,
+            toppingsCount: toppingsMap.get(shift.id) || 0,
+            rules: kpiRules
+        });
+
+        const hasCustomAmount = req.body?.amount !== undefined && req.body?.amount !== '' && req.body?.amount !== null;
+        const amount = hasCustomAmount
+            ? Math.round(parseFloat(req.body.amount) || 0)
+            : (kpi.suggested_bonus || kpi.raw_bonus);
+        if (!(amount > 0)) {
+            return res.status(400).json({ error: 'Số tiền thưởng KPI phải lớn hơn 0' });
+        }
+
+        const parts = [];
+        if (kpi.revenue_tier > 0) parts.push(`Mốc ${kpi.revenue_tier}`);
+        if (kpi.toppings_count > 0) parts.push(`${kpi.toppings_count} topping`);
+        const defaultReason = `Thưởng KPI ca ${formatDateVN(shift.work_date)}${parts.length ? ` (${parts.join(' + ')})` : ''}`;
+        const reason = String(req.body?.reason || defaultReason).trim().slice(0, 255);
+
+        const conn = await db.getConnection();
+        let adjustmentId = null;
+        try {
+            await conn.beginTransaction();
+            const [adjRes] = await conn.query(
+                `INSERT INTO payroll_adjustments (employee_id, branch_id, adjustment_date, type, amount, reason)
+                 VALUES (?, ?, ?, 'bonus', ?, ?)`,
+                [shift.employee_id, shift.branch_id, shift.work_date, amount, reason]
+            );
+            adjustmentId = adjRes.insertId;
+            await conn.query(
+                'UPDATE shift_attendances SET kpi_bonus_adjustment_id = ? WHERE id = ?',
+                [adjustmentId, id]
+            );
+            await conn.commit();
+        } catch (txErr) {
+            await conn.rollback();
+            throw txErr;
+        } finally {
+            conn.release();
+        }
+
+        res.status(201).json({
+            adjustment_id: adjustmentId,
+            amount,
+            reason,
+            message: `Đã cộng thưởng KPI +${amount.toLocaleString('vi-VN')}đ vào phiếu lương của ${shift.employee_name || 'nhân viên'}!`
+        });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

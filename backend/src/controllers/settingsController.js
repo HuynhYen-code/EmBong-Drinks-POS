@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { getCache, setCache, invalidateCache } = require('../utils/cache');
+const { DEFAULT_KPI_RULES } = require('../utils/kpiHelper');
 
 const DEFAULT_SETTINGS = {
     bank_bin: '',
@@ -28,6 +29,7 @@ const DEFAULT_SETTINGS = {
         'Đá bi',
         'Vệ sinh quầy & Bàn ghế'
     ]),
+    kpi_rules: JSON.stringify(DEFAULT_KPI_RULES),
     telegram_bot_token: '',
     telegram_chat_id: ''
 };

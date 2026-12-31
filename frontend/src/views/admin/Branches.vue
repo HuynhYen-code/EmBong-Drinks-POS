@@ -291,6 +291,89 @@
           </button>
         </div>
 
+        <!-- Cấu hình Thưởng KPI (Chạy Đông & Topping) -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-amber-200/80 space-y-4">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-textmain inline-flex items-center gap-2">
+              <Trophy class="w-5 h-5 text-amber-500 shrink-0" />
+              <span>Cấu Hình Thưởng KPI (Chạy Đông &amp; Topping)</span>
+            </h3>
+            <p class="text-xs text-gray-500 font-medium mt-0.5">
+              Tầng 1 thưởng chạy đông theo doanh thu riêng từng ca · Tầng 2 thưởng thẳng từng phần topping bán ra
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer">
+              <input type="checkbox" v-model="kpiForm.enabled" class="rounded" />
+              <span>Bật chương trình thưởng KPI &amp; hiển thị khen thưởng trên giao diện nhân viên</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs font-semibold text-gray-600 cursor-pointer">
+              <input type="checkbox" v-model="kpiForm.require_clean_shift" class="rounded" />
+              <span>Yêu cầu ca không lệch két / lệch ly để tự động gợi ý thưởng</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-gray-500 mb-1">Thưởng / Topping (₫)</label>
+              <input v-model.number="kpiForm.topping_bonus_per_unit" type="number" min="0" step="100" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-gray-500 mb-1">Thưởng Mốc 1 (₫)</label>
+              <input v-model.number="kpiForm.tier1_bonus" type="number" min="0" step="1000" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-gray-500 mb-1">Thưởng Mốc 2 (₫)</label>
+              <input v-model.number="kpiForm.tier2_bonus" type="number" min="0" step="1000" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl font-bold text-sm" />
+            </div>
+          </div>
+
+          <div v-if="branchList.length > 0" class="space-y-2.5 pt-2 border-t border-gray-100">
+            <div class="text-[11px] font-bold uppercase text-gray-400">Mốc doanh thu riêng từng ca theo chi nhánh (VNĐ)</div>
+            <div
+              v-for="br in branchList"
+              :key="'kpi-' + br.id"
+              class="p-3 rounded-2xl bg-amber-50/40 border border-amber-100 space-y-2"
+            >
+              <div class="font-extrabold text-xs text-textmain">{{ br.code }} — {{ br.name }}</div>
+              <div v-if="kpiForm.branch_targets[String(br.id)]" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div>
+                  <label class="block font-bold text-gray-500 mb-0.5">Sáng Mốc 1</label>
+                  <input v-model.number="kpiForm.branch_targets[String(br.id)].morning_t1" type="number" min="0" step="10000" class="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg font-bold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-gray-500 mb-0.5">Sáng Mốc 2</label>
+                  <input v-model.number="kpiForm.branch_targets[String(br.id)].morning_t2" type="number" min="0" step="10000" class="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg font-bold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-gray-500 mb-0.5">Chiều Mốc 1</label>
+                  <input v-model.number="kpiForm.branch_targets[String(br.id)].afternoon_t1" type="number" min="0" step="10000" class="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg font-bold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-gray-500 mb-0.5">Chiều Mốc 2</label>
+                  <input v-model.number="kpiForm.branch_targets[String(br.id)].afternoon_t2" type="number" min="0" step="10000" class="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg font-bold" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-gray-500 mb-1">Ghi chú ngày Sale lớn (hiển thị cho nhân viên)</label>
+            <input v-model="kpiForm.sale_day_note" type="text" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium" />
+          </div>
+
+          <button
+            type="button"
+            @click="saveKpiSettings"
+            :disabled="isSavingKpi"
+            class="w-full py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm disabled:opacity-60 inline-flex items-center justify-center gap-2"
+          >
+            <Save class="w-4 h-4 shrink-0" />
+            <span>{{ isSavingKpi ? 'Đang lưu cấu hình KPI...' : 'Lưu Cấu Hình Thưởng KPI' }}</span>
+          </button>
+        </div>
+
         <!-- Đổi mật khẩu Chủ quán -->
         <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xs border border-gray-100 space-y-3">
           <h3 class="text-base font-bold text-textmain inline-flex items-center gap-2">
@@ -472,7 +555,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { MapPin, Banknote, Send, Save, ListChecks, X, KeyRound, Landmark, Clock } from 'lucide-vue-next'
+import { MapPin, Banknote, Send, Save, ListChecks, X, KeyRound, Landmark, Clock, Trophy } from 'lucide-vue-next'
 import { showToast, VIETQR_BANKS, getShiftTimeForBranch } from '../../utils/helpers'
 import { adminFetch } from '../../utils/auth'
 import { loadBranches } from '../../utils/branchStore'
@@ -500,7 +583,23 @@ const settingsForm = ref({
 
 const pwForm = ref({ current_password: '', new_password: '' })
 const isSavingSettings = ref(false)
+const isSavingKpi = ref(false)
 const isTestingTg = ref(false)
+
+const DEFAULT_KPI_TARGETS = { morning_t1: 250000, morning_t2: 350000, afternoon_t1: 350000, afternoon_t2: 450000 }
+const kpiForm = ref({
+  enabled: true,
+  topping_bonus_per_unit: 500,
+  tier1_bonus: 5000,
+  tier2_bonus: 10000,
+  require_clean_shift: true,
+  branch_targets: {
+    '1': { morning_t1: 250000, morning_t2: 350000, afternoon_t1: 500000, afternoon_t2: 650000 },
+    '2': { morning_t1: 250000, morning_t2: 350000, afternoon_t1: 300000, afternoon_t2: 400000 }
+  },
+  default_targets: { ...DEFAULT_KPI_TARGETS },
+  sale_day_note: 'Ngày chạy Sale lớn (VD: Mua 2 Tặng 1) áp dụng thưởng nóng riêng theo thông báo của chủ quán.'
+})
 
 const showBranchModal = ref(false)
 const branchForm = ref({})
@@ -534,6 +633,31 @@ const fetchAll = async () => {
       checklistList.value = JSON.parse(s.checklist_items || '[]')
     } catch (e) {
       checklistList.value = []
+    }
+    let parsedKpi = null
+    try {
+      parsedKpi = s.kpi_rules ? (typeof s.kpi_rules === 'string' ? JSON.parse(s.kpi_rules) : s.kpi_rules) : null
+    } catch (e) {
+      parsedKpi = null
+    }
+    const mergedTargets = {
+      '1': { morning_t1: 250000, morning_t2: 350000, afternoon_t1: 500000, afternoon_t2: 650000 },
+      '2': { morning_t1: 250000, morning_t2: 350000, afternoon_t1: 300000, afternoon_t2: 400000 },
+      ...(parsedKpi?.branch_targets || {})
+    }
+    for (const br of branchList.value) {
+      const k = String(br.id)
+      if (!mergedTargets[k]) mergedTargets[k] = { ...DEFAULT_KPI_TARGETS }
+    }
+    kpiForm.value = {
+      enabled: parsedKpi?.enabled !== undefined ? Boolean(parsedKpi.enabled) : true,
+      topping_bonus_per_unit: parsedKpi?.topping_bonus_per_unit !== undefined ? Number(parsedKpi.topping_bonus_per_unit) : 500,
+      tier1_bonus: parsedKpi?.tier1_bonus !== undefined ? Number(parsedKpi.tier1_bonus) : 5000,
+      tier2_bonus: parsedKpi?.tier2_bonus !== undefined ? Number(parsedKpi.tier2_bonus) : 10000,
+      require_clean_shift: parsedKpi?.require_clean_shift !== undefined ? Boolean(parsedKpi.require_clean_shift) : true,
+      branch_targets: mergedTargets,
+      default_targets: parsedKpi?.default_targets ? { ...DEFAULT_KPI_TARGETS, ...parsedKpi.default_targets } : { ...DEFAULT_KPI_TARGETS },
+      sale_day_note: parsedKpi?.sale_day_note || 'Ngày chạy Sale lớn (VD: Mua 2 Tặng 1) áp dụng thưởng nóng riêng theo thông báo của chủ quán.'
     }
   }
 }
@@ -722,6 +846,22 @@ const saveSettings = async () => {
     if (res.ok) showToast('Đã lưu quy định & cấu hình Telegram!')
   } finally {
     isSavingSettings.value = false
+  }
+}
+
+const saveKpiSettings = async () => {
+  if (isSavingKpi.value) return
+  isSavingKpi.value = true
+  try {
+    const res = await adminFetch('/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kpi_rules: kpiForm.value })
+    })
+    if (res.ok) showToast('Đã lưu cấu hình thưởng KPI thành công!')
+    else showToast('Lỗi lưu cấu hình KPI', 'error')
+  } finally {
+    isSavingKpi.value = false
   }
 }
 

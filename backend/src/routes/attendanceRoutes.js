@@ -15,6 +15,7 @@ router.post('/:id/check-out', requireStaff, attendanceController.checkOut);
 // Admin routes
 router.get('/', requireAdmin, attendanceController.getAdminList);
 router.post('/manual', requireAdmin, attendanceController.adminManualCreate);
+router.post('/:id/award-kpi', requireAdmin, attendanceController.adminAwardKpi);
 router.put('/:id', requireAdmin, attendanceController.adminUpdate);
 router.delete('/:id', requireAdmin, attendanceController.adminDelete);
 
