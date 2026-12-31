@@ -1,5 +1,5 @@
 const db = require('../config/db');
-const { ensureOrdersColumns } = require('../config/autoMigrate');
+const { ensureOrdersColumns, ensureExpensesColumns } = require('../config/autoMigrate');
 const { getCache, setCache } = require('../utils/cache');
 const { STYLES, buildXlsxWorkbook } = require('../utils/excelBuilder');
 const { summarizePaidPayments } = require('../utils/payrollHelper');
@@ -813,6 +813,7 @@ exports.exportMonthlyExcel = async (req, res) => {
     const branchParam = branchId ? [branchId] : [];
 
     try {
+        await ensureExpensesColumns();
         const [
             [branchRows],
             [orders],

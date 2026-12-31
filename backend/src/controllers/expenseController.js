@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { ensureExpensesColumns } = require('../config/autoMigrate');
 const { getVietnamDateStr } = require('../utils/dateHelper');
 const { normalizeFundingSource } = require('../utils/expenseCategories');
 
@@ -6,6 +7,7 @@ const { normalizeFundingSource } = require('../utils/expenseCategories');
 exports.getAll = async (req, res) => {
     const { date, month, branch_id } = req.query;
     try {
+        await ensureExpensesColumns();
         let query = `
             SELECT e.id, e.branch_id, b.code as branch_code, b.name as branch_name,
                    e.employee_id, emp.full_name as employee_name, e.attendance_id,
@@ -57,6 +59,7 @@ exports.create = async (req, res) => {
     const cleanFundingSource = normalizeFundingSource(funding_source);
 
     try {
+        await ensureExpensesColumns();
         const [result] = await db.query(
             'INSERT INTO expenses (branch_id, employee_id, attendance_id, date, category, amount, description, funding_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [
@@ -96,6 +99,7 @@ exports.update = async (req, res) => {
     }
 
     try {
+        await ensureExpensesColumns();
         const sets = ['category = ?', 'amount = ?', 'description = ?'];
         const params = [category, parseFloat(amount), description || ''];
 

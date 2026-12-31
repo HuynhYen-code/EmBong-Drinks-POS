@@ -1,9 +1,10 @@
 const db = require('./db');
 
-const CURRENT_SCHEMA_VERSION = '2026_12_18_v4_warnings_restocks';
+const CURRENT_SCHEMA_VERSION = '2026_12_31_v5_expense_funding_source';
 
 let ordersColumnsVerified = false;
 let shiftTemplatesColumnsVerified = false;
+let expensesColumnsVerified = false;
 let cupRestocksTableVerified = false;
 let warningsTableVerified = false;
 const migrationState = {
@@ -93,6 +94,24 @@ async function ensureShiftTemplatesColumns(force = false) {
     return true;
 }
 
+async function ensureExpensesColumns(force = false) {
+    if (expensesColumnsVerified && !force) return true;
+
+    const [colRows] = await db.query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'expenses'`
+    );
+    const cols = new Set(colRows.map(r => String(getField(r, 'COLUMN_NAME') || '').toLowerCase()));
+
+    if (!cols.has('funding_source')) {
+        console.log('[Migration] Adding expenses.funding_source...');
+        await db.query("ALTER TABLE expenses ADD COLUMN funding_source VARCHAR(20) NOT NULL DEFAULT 'cash_drawer'");
+    }
+
+    expensesColumnsVerified = true;
+    return true;
+}
+
 async function ensureCupRestocksTable(force = false) {
     if (cupRestocksTableVerified && !force) return true;
     await db.query(`
@@ -161,6 +180,7 @@ async function autoMigrate() {
             if (verRows.length > 0 && verRows[0].setting_value === CURRENT_SCHEMA_VERSION) {
                 ordersColumnsVerified = true;
                 shiftTemplatesColumnsVerified = true;
+                expensesColumnsVerified = true;
                 cupRestocksTableVerified = true;
                 warningsTableVerified = true;
                 migrationState.status = 'up_to_date';
@@ -347,6 +367,7 @@ async function autoMigrate() {
                 await ensureIdx('expenses', 'idx_expenses_date', 'date');
                 await ensureIdx('expenses', 'idx_expenses_branch_date', 'branch_id, date');
             }
+            expensesColumnsVerified = true;
         });
 
         await runStep('shop_settings', async () => {
@@ -736,6 +757,7 @@ async function autoMigrate() {
 
 autoMigrate.ensureOrdersColumns = ensureOrdersColumns;
 autoMigrate.ensureShiftTemplatesColumns = ensureShiftTemplatesColumns;
+autoMigrate.ensureExpensesColumns = ensureExpensesColumns;
 autoMigrate.ensureCupRestocksTable = ensureCupRestocksTable;
 autoMigrate.ensureWarningsTable = ensureWarningsTable;
 autoMigrate.getMigrationState = getMigrationState;

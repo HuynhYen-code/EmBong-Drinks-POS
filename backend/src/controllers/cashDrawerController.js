@@ -1,10 +1,12 @@
 const db = require('../config/db');
+const { ensureExpensesColumns } = require('../config/autoMigrate');
 const { getVietnamDateStr } = require('../utils/dateHelper');
 const { OWNER_DRAW_CATEGORY } = require('../utils/expenseCategories');
 
 const ROLLOVER_CUTOFF_DATE = '2026-11-06';
 
 async function resolveInitialCashForDate(dateStr, branchId = 1) {
+    await ensureExpensesColumns();
     const [cashRows] = await db.query(
         `SELECT DATE_FORMAT(date, '%Y-%m-%d') as date_str, initial_cash, is_manual_initial, actual_ending_cash, notes
          FROM daily_cash
@@ -91,6 +93,7 @@ async function resolveInitialCashForDate(dateStr, branchId = 1) {
 }
 
 async function computeBranchCashSummary(dateStr, branchId) {
+    await ensureExpensesColumns();
     const [resolved, [orderStats], [expenses], [shiftReports]] = await Promise.all([
         resolveInitialCashForDate(dateStr, branchId),
         db.query(`
